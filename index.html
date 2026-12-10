@@ -1470,6 +1470,7 @@ function showHandres(){ // Handres (boy) muncul di tengah jembatan
 }
 
 /* ================= TETRIS (mesin arcade) ================= */
+const QUEST=Q; // Q di dalam modul = antrean balok, jadi misi diakses lewat QUEST
 const TET=(()=>{
 const COLS=10,ROWS=20,C=22,BX=110,BY=12,W=440,H=464;
 const CL={I:'#35d3e8',O:'#f2cf2f',T:'#a65bd6',S:'#4cc24a',Z:'#e5464a',J:'#3a6fe0',L:'#f08a2a'};
@@ -1489,7 +1490,7 @@ function piece(t){const m=SH[t].map(r=>r.slice());return{t,m,r:0,x:Math.floor((C
 function hit(m,x,y){for(let r=0;r<m.length;r++)for(let c=0;c<m.length;c++)if(m[r][c]){const X=x+c,Y=y+r;if(X<0||X>=COLS||Y>=ROWS||(Y>=0&&B[Y][X]))return true;}return false;}
 function reset(){pt=0;B=Array.from({length:ROWS},()=>Array(COLS).fill(null));bag=[];Q=[];for(let i=0;i<4;i++)Q.push(nextT());hold=null;canHold=true;score=0;lvl=1;lines=0;combo=-1;b2b=false;clr=null;msg='';msgT=0;spin=false;held={l:0,r:0,d:0};spawn();}
 function spawn(t){cur=piece(t||Q.shift());if(!t)Q.push(nextT());gt=0;lt=0;rs=0;lowY=cur.y;spin=false;if(hit(cur.m,cur.x,cur.y)){over();}}
-function over(){st='over';cur=null;try{if(!Q.played){Q.played=1;ui();}}catch(e){}if(score>best){best=score;try{localStorage.setItem('tetris_best',best);}catch(e){}}sfx(40,.5,'sawtooth');}
+function over(){st='over';cur=null;try{if(!QUEST.played){QUEST.played=1;ui();}}catch(e){}if(score>best){best=score;try{localStorage.setItem('tetris_best',best);}catch(e){}}sfx(40,.5,'sawtooth');}
 const grav=()=>Math.pow(.8-(lvl-1)*.007,lvl-1);
 const grounded=()=>hit(cur.m,cur.x,cur.y+1);
 function touched(){if(grounded()){if(rs<15){lt=0;rs++;}}else lt=0;}
@@ -1532,7 +1533,7 @@ function key(e,down){if(!on)return;const k=KM[e.code];if(e.code==='Escape'){if(d
 addEventListener('keydown',e=>key(e,1),true);addEventListener('keyup',e=>key(e,0),true);
 function update(dt){
   if(st!=='play')return;
-  pt+=dt;if(pt>=5&&Q.lake&&!Q.played)$('tskip').style.display='block';
+  pt+=dt;if(pt>=5)$('tskip').style.display='block';
   if(msgT>0)msgT-=dt;
   if(clr){clrT-=dt;if(clrT<=0)doneClear();return;}
   for(const k of['l','r'])if(held[k]){dasT[k]+=dt;if(dasT[k]>DAS){while(dasT[k]>DAS+ARR){dasT[k]-=ARR;if(!move(k==='l'?-1:1))break;}}}
@@ -1566,14 +1567,14 @@ function draw(){
     if(st==='ready'){txt('TETRIS',cx,BY+130,34,'#ffcf5a','center');txt('Tekan ENTER / SPASI',cx,BY+200,12,'#fff','center');txt('atau tombol MULAI',cx,BY+218,12,'#fff','center');
       ['← → geser   ↓ turun pelan','↑ / X putar   Z putar balik','SPASI jatuh   C simpan','P jeda   ESC keluar'].forEach((s,i)=>txt(s,cx,BY+290+i*20,11,'#b8a6ff','center'));}
     else if(st==='pause'){txt('JEDA',cx,BY+190,30,'#fff','center');txt('Tekan P untuk lanjut',cx,BY+220,12,'#ffcf5a','center');txt('ESC untuk keluar',cx,BY+240,12,'#b8a6ff','center');}
-    else{txt('GAME OVER',cx,BY+150,26,'#e5464a','center');txt('Skor '+(score|0),cx,BY+190,16,'#fff','center');if(score>=best&&score>0)txt('REKOR BARU!',cx,BY+215,14,'#ffcf5a','center');txt('ENTER / SPASI = main lagi',cx,BY+260,11,'#fff','center');txt('ESC = keluar',cx,BY+280,11,'#b8a6ff','center');if(Q.played&&Q.lake&&!Q.bridge)txt('Misi arcade selesai!',cx,BY+320,12,'#6bd36b','center');}}
+    else{txt('GAME OVER',cx,BY+150,26,'#e5464a','center');txt('Skor '+(score|0),cx,BY+190,16,'#fff','center');if(score>=best&&score>0)txt('REKOR BARU!',cx,BY+215,14,'#ffcf5a','center');txt('ENTER / SPASI = main lagi',cx,BY+260,11,'#fff','center');txt('ESC = keluar',cx,BY+280,11,'#b8a6ff','center');if(QUEST.played&&QUEST.lake&&!QUEST.bridge)txt('Misi arcade selesai!',cx,BY+320,12,'#6bd36b','center');}}
 }
 function loop(t){if(!on)return;const dt=prev?Math.min(.05,(t-prev)/1000):0;prev=t;update(dt);draw();raf=requestAnimationFrame(loop);}
 function open(){$('tskip').style.display='none';cv=$('tcv');g=g||cv.getContext('2d');on=1;mode='tetris';st='ready';B=null;cur=null;hold=null;Q=null;score=lvl=lines=0;msgT=0;for(const k in keys)keys[k]=0;
   const touch=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;$('tpad').style.display=touch?'flex':'none';$('tcab').style.setProperty('--r',touch?'200px':'80px');
   $('tet').style.display='flex';prev=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);}
 function close(){$('tskip').style.display='none';on=0;cancelAnimationFrame(raf);$('tet').style.display='none';mode='play';for(const k in keys)keys[k]=0;}
-$('tx').onclick=close;$('tskip').onclick=()=>{Q.played=1;ui();close();dialog(['Wiya|Sudah main, nih. Kembali ke orang di tepi danau, ah.']);};
+$('tx').onclick=close;$('tskip').onclick=()=>{const f=!QUEST.played;QUEST.played=1;ui();close();if(f)dialog(['Wiya|Sudah main, nih. Kembali ke orang di tepi danau, ah.']);};
 document.querySelectorAll('#tpad button').forEach(b=>{const k=b.dataset.k;
   b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);press(k);});
   ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>release(k)));});
