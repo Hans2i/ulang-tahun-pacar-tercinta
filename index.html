@@ -677,7 +677,7 @@ function buildGrads(){ // gradien statis dibuat sekali di sini, bukan tiap frame
 /* ================= WORLD ================= */
 const D=[], SOL=[], INT=[]; // D = semua yang digambar & diurutkan
 const P={k:2,x:700,y:650,dw:46,dh:69,dir:0,fl:1,mv:0,wt:1/WALK_FPS,fo:0,tag:'girl_front'};
-const Q={letter:0,key:0,masuk:0,talk:0,cake:0,end:0};try{Object.assign(Q,JSON.parse(localStorage.getItem('taman_prog')||'{}'));}catch(e){} // progres tersimpan let mode='play', near=null;
+const Q={letter:0,key:0,masuk:0,talk:0,cake:0,end:0};try{Object.assign(Q,JSON.parse(localStorage.getItem('taman_prog')||'{}'));}catch(e){} let mode='play', near=null; // Q dimuat dari progres tersimpan
 function distSeg(px,py,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy||1;let t=((px-a[0])*dx+(py-a[1])*dy)/l;t=Math.max(0,Math.min(1,t));return Math.hypot(px-a[0]-t*dx,py-a[1]-t*dy);}
 function nearPath(x,y,m){for(const pl of PATHS)for(let i=0;i<pl.length-1;i++)if(distSeg(x,y,pl[i],pl[i+1])<m)return true;return false;}
 function freeSpot(x,y,pm){
