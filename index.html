@@ -50,6 +50,13 @@ button:active{transform:translateY(2px);box-shadow:0 1px 0 #5b3a1e}
 #ltr .paper h3{margin:0 0 14px;font-size:21px;opacity:0;animation:ltrP .7s .7s forwards}
 @keyframes ltrP{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 #ltr .paper button{display:block;margin:6px auto 4px;opacity:0;animation:ltrP .7s forwards;animation-delay:calc(1s + var(--n)*.28s)}
+#tskip{position:absolute;left:6px;top:6px;padding:2px 8px;font-size:12px;display:none;z-index:1;background:#2f8f4a;animation:ltrP .5s}
+#keyov{position:fixed;inset:0;display:none;z-index:8;align-items:center;justify-content:center;flex-direction:column;gap:16px;background:rgba(10,6,2,.8);color:#fbf0d3;text-align:center;padding:20px}
+#keyov svg{width:min(52vw,240px);height:auto;animation:keyIn 1.1s cubic-bezier(.2,.9,.3,1.2),keyFl 2.4s 1.1s ease-in-out infinite;filter:drop-shadow(0 0 18px #ffd65a)}
+#keyov p{margin:0;font-size:18px;text-shadow:2px 2px 0 #5b3a1e;animation:ltrP .6s .8s both}
+#keyov button{animation:ltrP .6s 1.1s both}
+@keyframes keyIn{0%{transform:translateY(-60vh) rotate(-200deg) scale(.2);opacity:0}70%{opacity:1}100%{transform:none}}
+@keyframes keyFl{0%,100%{transform:translateY(0) rotate(-4deg)}50%{transform:translateY(-8px) rotate(4deg)}}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="quest" class="px"><b>MISI</b> <span id="qt"></span><div id="qb"><i></i></div><div id="qa"></div></div>
@@ -59,8 +66,9 @@ button:active{transform:translateY(2px);box-shadow:0 1px 0 #5b3a1e}
 <div id="pop"><div class="box px"><h3></h3><p></p><div class="btns"></div></div></div>
 <div id="scn"><div class="box px" style="padding:18px;text-align:center"><p id="scnt"></p><button id="scnb">Kembali</button></div></div>
 <div id="load"><h1>TAMAN KECIL</h1><div id="lbar"><i></i></div><div id="lpct">0%</div><div id="lmsg">Memuat gambar...</div><button id="lbtn" style="display:none"></button><button id="lskip" style="display:none">Lanjut tanpa crop</button></div>
+<div id="keyov"><svg viewBox="0 0 120 60"><circle cx="24" cy="30" r="20" fill="#f2cf2f" stroke="#7a5a10" stroke-width="5"/><circle cx="24" cy="30" r="7" fill="#1a1430"/><rect x="42" y="25" width="66" height="10" fill="#f2cf2f" stroke="#7a5a10" stroke-width="4"/><rect x="88" y="34" width="9" height="16" fill="#f2cf2f" stroke="#7a5a10" stroke-width="4"/><rect x="104" y="34" width="9" height="12" fill="#f2cf2f" stroke="#7a5a10" stroke-width="4"/><path d="M14 20q6-8 14-6" stroke="#fff6c0" stroke-width="4" fill="none"/></svg><p>Kamu mendapat kunci rumah!</p><button id="keyb">Tutup</button></div>
 <div id="ltr"><div class="paper" id="lpaper"></div></div>
-<div id="tet"><div id="tcab"><div class="tt">★ ARCADE TETRIS ★</div><button id="tx" aria-label="Keluar">✕</button><canvas id="tcv" width="440" height="464"></canvas><div id="tpad"><button data-k="l">◀</button><button data-k="d">▼</button><button data-k="r">▶</button><button data-k="ccw">⟲</button><button data-k="cw">⟳</button><button data-k="hold">HOLD</button><button data-k="drop">DROP</button><button data-k="pause">II</button></div></div></div>
+<div id="tet"><div id="tcab"><div class="tt">★ ARCADE TETRIS ★</div><button id="tx" aria-label="Keluar">✕</button><button id="tskip">Lewati ▶</button><canvas id="tcv" width="440" height="464"></canvas><div id="tpad"><button data-k="l">◀</button><button data-k="d">▼</button><button data-k="r">▶</button><button data-k="ccw">⟲</button><button data-k="cw">⟳</button><button data-k="hold">HOLD</button><button data-k="drop">DROP</button><button data-k="pause">II</button></div></div></div>
 <script>
 "use strict";
 function showLoadErr(m){const l=document.getElementById('load'),t=document.getElementById('lmsg');if(l&&t&&l.style.display!=='none')t.textContent='Error: '+m;}
@@ -72,7 +80,7 @@ const CONFIG={
   // {nama} dan {pengirim} otomatis diganti. Tiap elemen = satu halaman dialog
   surat:['Selamat datang di Taman Kecil, {nama}.','Cari kakek si penunjuk arah di dekat rumah, ya.'],
   petunjuk:'Petunjuk: kunci rumah disembunyikan di kios buah di bawah taman. Coba geledah di sana!',
-  misi:['Cari kakek si penunjuk arah (dekat rumah)','Ambil kunci rumah di penjual buah (selatan)','Masuk ke rumah','Baca surat dari kakek','Tiup lilin kue di meja','Tanya kakek lagi','Temui orang di tepi danau','Main 1 ronde Tetris di arcade','Kembali ke orang di tepi danau','Temui Handres di tengah jembatan'],
+  misi:['Cari kakek si penunjuk arah (dekat rumah)','Bicara dengan penjual buah (selatan)','Ambil kunci di kios buah','Masuk ke rumah','Baca surat dari kakek','Tiup lilin kue di meja','Tanya kakek lagi','Temui orang di tepi danau','Bicara dengan penjaga arcade','Main Tetris di arcade (boleh skip setelah 5 detik)','Kembali ke orang di tepi danau','Temui Handres di tengah jembatan'],
   // Dialog NPC: tiap elemen = satu halaman. {nama} dan {pengirim} juga otomatis diganti di sini.
   npc:{
     penjual:['Halo, selamat datang di taman ini!','Coba lihat-lihat dagangan di kios ya.'],
@@ -245,7 +253,7 @@ const OBJ=[
  LA(645,700),LA(640,890),LA(850,1090),LA(890,1260),LA(1000,1480),LA(1000,1700),LA(520,1700),LA(860,740),
  // NPC: x,y = ANCHOR kaki (tengah-bawah). Tinggi dari SKALA.npc[nama]. dialog diambil dari CONFIG.npc.
  {s:'npc_penjual',x:870,y:1745,col:[.5,.06],footOffset:0,it:'npc',txt:'Bicara',dialog:CONFIG.npc.penjual,fn:()=>talkPenjual()},
- {s:'npc_arcade',x:925,y:835,col:[.5,.06],footOffset:0,it:'npc',txt:'Bicara',dialog:CONFIG.npc.arcade},
+ {s:'npc_arcade',x:925,y:835,col:[.5,.06],footOffset:0,it:'npc',txt:'Bicara',dialog:CONFIG.npc.arcade,fn:()=>talkArcade()},
  {s:'npc_fotografer',x:1295,y:850,col:[.5,.06],footOffset:0,it:'npc',txt:'Bicara',dialog:CONFIG.npc.fotografer},
  {s:'npc_kakek',x:845,y:565,col:[.5,.06],footOffset:0,it:'npc',txt:'Bicara',dialog:CONFIG.npc.kakek,fn:()=>talkKakek()},
  {s:'npc_ibu',x:500,y:1130,col:[.5,.06],footOffset:0,it:'npc',txt:'Bicara',dialog:CONFIG.npc.ibu,fn:()=>talkIbu()}
@@ -708,7 +716,7 @@ function buildGrads(){ // gradien statis dibuat sekali di sini, bukan tiap frame
 /* ================= WORLD ================= */
 const D=[], SOL=[], INT=[]; // D = semua yang digambar & diurutkan
 const P={k:2,x:700,y:650,dw:46,dh:69,dir:0,fl:1,mv:0,wt:1/WALK_FPS,fo:0,tag:'girl_front'};
-const Q={intro:0,kakek:0,key:0,masuk:0,talk:0,cake:0,clue:0,lake:0,played:0,bridge:0,met:0};try{Object.assign(Q,JSON.parse(localStorage.getItem('taman_prog2')||'{}'));}catch(e){} let mode='play', near=null; // Q dimuat dari progres tersimpan
+const Q={intro:0,kakek:0,quiz:0,arcadeTalk:0,key:0,masuk:0,talk:0,cake:0,clue:0,lake:0,played:0,bridge:0,met:0};try{Object.assign(Q,JSON.parse(localStorage.getItem('taman_prog2')||'{}'));}catch(e){} let mode='play', near=null; // Q dimuat dari progres tersimpan
 function distSeg(px,py,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy||1;let t=((px-a[0])*dx+(py-a[1])*dy)/l;t=Math.max(0,Math.min(1,t));return Math.hypot(px-a[0]-t*dx,py-a[1]-t*dy);}
 function nearPath(x,y,m){for(const pl of PATHS)for(let i=0;i<pl.length-1;i++)if(distSeg(x,y,pl[i],pl[i+1])<m)return true;return false;}
 function freeSpot(x,y,pm){
@@ -1290,9 +1298,9 @@ const DO={
     else{Q.masuk=1;ui();goToScene('rumah');} },
   surat(){dialog(CONFIG.surat);},
   info(){dialog(['Area Main & Foto.\nArcade sudah buka, silakan main Tetris! Photobooth segera dibuka.']);},
-  kios(){dialog(['Buah-buahan segar tersusun rapi di kios ini.']);},
+  kios(){if(Q.quiz&&!Q.key)openKey();else dialog([Q.key?'Buah-buahan segar tersusun rapi di kios ini.':'Buah-buahan segar tersusun rapi. Bicara dulu dengan penjualnya, ya.']);},
   handres(){dialog(['Handres|Akhirnya kamu datang juga, Wiya...','Handres|(Bersambung...)'],()=>{Q.met=1;ui();});},
-  arcade(){TET.open();}, foto(){dialog(['Segera hadir...']);},
+  arcade(){if(Q.arcadeTalk)TET.open();else dialog(['Mesin arcade ini dijaga. Bicara dulu dengan penjaga arcade di sebelahnya.']);}, foto(){dialog(['Segera hadir...']);},
   segera(){dialog(['Segera hadir...']);}, keluar(){goToScene('taman');},
   npc(o){if(o.fn)o.fn(o);else dialog(o.dialog);},
   obj(o){dialog(CONFIG.rumah.objekDialog[o.s]||['...']);},
@@ -1346,7 +1354,7 @@ function act(){ if(mode==='dlg'){nextDlg();return;}
   if(mode==='play'&&near)DO[near.it](near); }
 let qLast='',qaLast='';
 function ui(){ // misi = langkah pertama yang BELUM selesai (aman walau urutan dilanggar)
-  const R=CONFIG.rumah,st=[Q.kakek,Q.key,Q.masuk,Q.talk,Q.cake,Q.clue,Q.lake,Q.played,Q.bridge,Q.met],N=st.length,n=st.filter(Boolean).length,i=st.findIndex(v=>!v),
+  const R=CONFIG.rumah,st=[Q.kakek,Q.quiz||Q.key,Q.key,Q.masuk,Q.talk,Q.cake,Q.clue,Q.lake,Q.arcadeTalk||Q.played,Q.played,Q.bridge,Q.met],N=st.length,n=st.filter(Boolean).length,i=st.findIndex(v=>!v),
     s=i<0?R.semuaSelesai:CONFIG.misi[i]+' ('+n+'/'+N+')';
   if(s!==qLast){qLast=s;$('qt').textContent=s;$('qb').firstChild.style.width=n/N*100+'%';}
   const a='';
@@ -1408,6 +1416,7 @@ function talkKakek(){
 }
 function talkPenjual(){
   if(Q.key)dialog(['Penjual|Kuncinya sudah kamu bawa, kan? Semoga ketemu orangnya ya!']);
+  else if(Q.quiz)dialog(['Penjual|Kuncinya ada di kios buah itu. Ambil saja.']);
   else if(!Q.kakek)dialog(CONFIG.npc.penjual);
   else dialog(['Wiya|Permisi, Pak. Apa Bapak tahu kunci rumah di ujung jalan sana?','Penjual|Oh, kunci itu? Ada di saya. Tapi tidak langsung kuberikan, ya.','Penjual|Jawab tiga pertanyaan dariku. Kalau ada yang salah, ulang dari awal!'],()=>kuis(0));
 }
@@ -1417,7 +1426,7 @@ function kuis(i){
   o.forEach((t,j)=>{const e=document.createElement('button');e.textContent='ABCD'[j]+'. '+t;e.onclick=()=>{p.style.display='none';
     if(t!==k.a)dialog(['Penjual|Waduh, salah! Ulang dari awal ya.'],()=>kuis(0));
     else if(i<KUIS.length-1)kuis(i+1);
-    else dialog(['Penjual|Benar semua! Hebat. Ini kuncinya, ya.','(Kamu mendapat kunci rumah.)'],()=>{Q.key=1;ui();});};b.appendChild(e);});
+    else dialog(['Penjual|Benar semua! Hebat.','Penjual|Kuncinya sudah kutaruh di kios buah. Ambil sendiri ya.'],()=>{Q.quiz=1;ui();});};b.appendChild(e);});
   const x=document.createElement('button');x.textContent='Nanti dulu';x.style.background='#7a6a58';x.onclick=()=>{p.style.display='none';mode='play';};b.appendChild(x);
   p.style.display='flex';
 }
@@ -1442,6 +1451,15 @@ function talkIbu(){
   else if(!Q.bridge)dialog(['Wiya|Aku sudah memainkan game-nya. Di mana Handres?','Ibu|Handres ada di tengah jembatan danau ini.'],()=>{Q.bridge=1;showHandres();ui();});
   else dialog(['Ibu|Handres menunggumu di tengah jembatan.']);
 }
+function talkArcade(){
+  if(Q.lake&&!Q.arcadeTalk)dialog(['Wiya|Permisi, aku disuruh ibu di tepi danau untuk main game arcade ini.','Penjaga|Oh, boleh! Silakan main Tetris di mesin itu.'],()=>{Q.arcadeTalk=1;ui();});
+  else if(Q.arcadeTalk)dialog(['Penjaga|Silakan main Tetris di mesin arcade itu. Semoga seru!']);
+  else dialog(CONFIG.npc.arcade);
+}
+function openKey(){
+  const L=$('keyov');L.style.display='flex';mode='key';
+  $('keyb').onclick=()=>{L.style.display='none';Q.key=1;ui();dialog(['(Kamu mendapat kunci rumah.)','Wiya|Sekarang ke rumah!']);};
+}
 function showHandres(){ // Handres (boy) muncul di tengah jembatan
   const im=AS.boy_front_idle;if(HAN||!im)return;
   const o={k:0,s:'boy',img:im,x:BR.x+BR.w/2,y:BR.y+BR.h*.72,fo:0,tag:'handres',it:'handres',txt:'Bicara'};
@@ -1459,14 +1477,14 @@ const KJ={'01':[[0,0],[-1,0],[-1,1],[0,-2],[-1,-2]],'10':[[0,0],[1,0],[1,-1],[0,
 const KI={'01':[[0,0],[-2,0],[1,0],[-2,-1],[1,2]],'10':[[0,0],[2,0],[-1,0],[2,1],[-1,-2]],'12':[[0,0],[-1,0],[2,0],[-1,2],[2,-1]],'21':[[0,0],[1,0],[-2,0],[1,-2],[-2,1]],
  '23':[[0,0],[2,0],[-1,0],[2,1],[-1,-2]],'32':[[0,0],[-2,0],[1,0],[-2,-1],[1,2]],'30':[[0,0],[1,0],[-2,0],[1,-2],[-2,1]],'03':[[0,0],[-1,0],[2,0],[-1,2],[2,-1]]};
 const DAS=.16,ARR=.045,LOCK=.5,LCLR=.22;
-let cv,g,on=0,st='ready',B,cur,hold,canHold,Q,bag,score,lvl,lines,best=0,combo,b2b,gt,lt,rs,lowY,clr,clrT,msg,msgT,spin,raf,prev,held={l:0,r:0,d:0},dasT={l:0,r:0};
+let pt=0,cv,g,on=0,st='ready',B,cur,hold,canHold,Q,bag,score,lvl,lines,best=0,combo,b2b,gt,lt,rs,lowY,clr,clrT,msg,msgT,spin,raf,prev,held={l:0,r:0,d:0},dasT={l:0,r:0};
 try{best=+localStorage.getItem('tetris_best')||0;}catch(e){}
 const sfx=(m,d,t)=>{try{if(!muted&&AC)note(m,d||.08,t||'square',.5);}catch(e){}};
 function mkBag(){const a=['I','O','T','S','Z','J','L'];for(let i=6;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]];}return a;}
 function nextT(){if(!bag.length)bag=mkBag();return bag.shift();}
 function piece(t){const m=SH[t].map(r=>r.slice());return{t,m,r:0,x:Math.floor((COLS-m.length)/2),y:t==='I'?-1:0};}
 function hit(m,x,y){for(let r=0;r<m.length;r++)for(let c=0;c<m.length;c++)if(m[r][c]){const X=x+c,Y=y+r;if(X<0||X>=COLS||Y>=ROWS||(Y>=0&&B[Y][X]))return true;}return false;}
-function reset(){B=Array.from({length:ROWS},()=>Array(COLS).fill(null));bag=[];Q=[];for(let i=0;i<4;i++)Q.push(nextT());hold=null;canHold=true;score=0;lvl=1;lines=0;combo=-1;b2b=false;clr=null;msg='';msgT=0;spin=false;held={l:0,r:0,d:0};spawn();}
+function reset(){pt=0;B=Array.from({length:ROWS},()=>Array(COLS).fill(null));bag=[];Q=[];for(let i=0;i<4;i++)Q.push(nextT());hold=null;canHold=true;score=0;lvl=1;lines=0;combo=-1;b2b=false;clr=null;msg='';msgT=0;spin=false;held={l:0,r:0,d:0};spawn();}
 function spawn(t){cur=piece(t||Q.shift());if(!t)Q.push(nextT());gt=0;lt=0;rs=0;lowY=cur.y;spin=false;if(hit(cur.m,cur.x,cur.y)){over();}}
 function over(){st='over';cur=null;try{if(!Q.played){Q.played=1;ui();}}catch(e){}if(score>best){best=score;try{localStorage.setItem('tetris_best',best);}catch(e){}}sfx(40,.5,'sawtooth');}
 const grav=()=>Math.pow(.8-(lvl-1)*.007,lvl-1);
@@ -1511,6 +1529,7 @@ function key(e,down){if(!on)return;const k=KM[e.code];if(e.code==='Escape'){if(d
 addEventListener('keydown',e=>key(e,1),true);addEventListener('keyup',e=>key(e,0),true);
 function update(dt){
   if(st!=='play')return;
+  pt+=dt;if(pt>=5&&Q.lake&&!Q.played)$('tskip').style.display='block';
   if(msgT>0)msgT-=dt;
   if(clr){clrT-=dt;if(clrT<=0)doneClear();return;}
   for(const k of['l','r'])if(held[k]){dasT[k]+=dt;if(dasT[k]>DAS){while(dasT[k]>DAS+ARR){dasT[k]-=ARR;if(!move(k==='l'?-1:1))break;}}}
@@ -1547,11 +1566,11 @@ function draw(){
     else{txt('GAME OVER',cx,BY+150,26,'#e5464a','center');txt('Skor '+(score|0),cx,BY+190,16,'#fff','center');if(score>=best&&score>0)txt('REKOR BARU!',cx,BY+215,14,'#ffcf5a','center');txt('ENTER / SPASI = main lagi',cx,BY+260,11,'#fff','center');txt('ESC = keluar',cx,BY+280,11,'#b8a6ff','center');if(Q.played&&Q.lake&&!Q.bridge)txt('Misi arcade selesai!',cx,BY+320,12,'#6bd36b','center');}}
 }
 function loop(t){if(!on)return;const dt=prev?Math.min(.05,(t-prev)/1000):0;prev=t;update(dt);draw();raf=requestAnimationFrame(loop);}
-function open(){cv=$('tcv');g=g||cv.getContext('2d');on=1;mode='tetris';st='ready';B=null;cur=null;hold=null;Q=null;score=lvl=lines=0;msgT=0;for(const k in keys)keys[k]=0;
+function open(){$('tskip').style.display='none';cv=$('tcv');g=g||cv.getContext('2d');on=1;mode='tetris';st='ready';B=null;cur=null;hold=null;Q=null;score=lvl=lines=0;msgT=0;for(const k in keys)keys[k]=0;
   const touch=matchMedia('(pointer:coarse)').matches||'ontouchstart' in window;$('tpad').style.display=touch?'flex':'none';$('tcab').style.setProperty('--r',touch?'200px':'80px');
   $('tet').style.display='flex';prev=0;cancelAnimationFrame(raf);raf=requestAnimationFrame(loop);}
-function close(){on=0;cancelAnimationFrame(raf);$('tet').style.display='none';mode='play';for(const k in keys)keys[k]=0;}
-$('tx').onclick=close;
+function close(){$('tskip').style.display='none';on=0;cancelAnimationFrame(raf);$('tet').style.display='none';mode='play';for(const k in keys)keys[k]=0;}
+$('tx').onclick=close;$('tskip').onclick=()=>{Q.played=1;ui();close();dialog(['Wiya|Sudah main, nih. Kembali ke orang di tepi danau, ah.']);};
 document.querySelectorAll('#tpad button').forEach(b=>{const k=b.dataset.k;
   b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);press(k);});
   ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>release(k)));});
