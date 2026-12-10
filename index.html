@@ -168,11 +168,14 @@ const SKALA={
    h = tinggi hasil crop, acuan SAMA dengan SKALA taman (cewek = 100); lebar mengikuti rasio gambar. col = [lebar, kedalaman] kotak tabrakan di kaki (pecahan sprite);
    kedalaman col juga dipakai untuk bayangan jejak di lantai. Posisi otomatis dijepit ke dalam ruangan & digeser bila menumpuk (lihat fitR).
    rug digambar rata di lantai (w = lebarnya). player/boy = posisi awal (tinggi mengikuti SKALA.girl / SKALA.boy). */
+// Kamera di dalam rumah: zoom awal memuat lebar ruangan & lantai + sebagian dinding (bukan seluruh dinding), lalu mengikuti pemain.
+// dinding = bagian tinggi dinding belakang yang ikut terlihat (0..1), zoom = pengali tambahan (>1 lebih dekat), geserAtas = pemain sedikit di bawah tengah layar.
+const KAMERA_RUMAH={dinding:.5, zoom:1.05, geserAtas:45};
 const RM={w:760,d:420,wallH:250,th:14,inset:16,pad:70,flare:44};
 const SKALA_INT={
   fireplace:{x:170,y:14,h:150,col:[.85,.12]}, bookshelf:{x:570,y:14,h:205,col:[.9,.1]},
-  sofa:{x:110,y:175,h:90,col:[.8,.3]}, armchair:{x:610,y:225,h:98,col:[.7,.3]},
-  desk:{x:690,y:125,h:100,col:[.8,.3]}, table_tea:{x:385,y:245,h:62,col:[.7,.35]},
+  sofa:{x:373,y:155,h:90,col:[.8,.3]}, armchair:{x:545,y:280,h:98,col:[.7,.3]},
+  desk:{x:695,y:40,h:100,col:[.8,.3]}, table_tea:{x:385,y:245,h:62,col:[.7,.35]},
   plant:{x:715,y:345,h:95,col:[.35,.12]}, rug:{x:385,y:250,w:280},
   player:{x:385,y:395}, boy:{x:450,y:262}
 };
@@ -1066,7 +1069,7 @@ function update(dt){
   const zk=(mode==='play'?1:0)|(ZT>=ZMAX-.001?2:0)|(ZT<=ZMIN+.001?4:0);
   if(zk!==zbK){zbK=zk;$('zin').classList.toggle('off',!(zk&1)||!!(zk&2));$('zout').classList.toggle('off',!(zk&1)||!!(zk&4));}
   // kamera halus
-  const tx=P.x-VW/2+camOff.x,ty=P.y-VH/2+camOff.y,k=1-Math.pow(.001,dt);
+  const tx=P.x-VW/2+camOff.x,ty=P.y-VH/2+camOff.y-(SCN==='rumah'?KAMERA_RUMAH.geserAtas:0),k=1-Math.pow(.001,dt);
   cam.x+=(clampC(tx,SWW,VW)-cam.x)*k;cam.y+=(clampC(ty,SWH,VH)-cam.y)*k;
   // typewriter
   if(mode==='dlg'&&DL.n<DL.t.length){DL.n=Math.min(DL.t.length,DL.n+dt*45);const s=Math.floor(DL.n);if(s!==DL.shown){DL.shown=s;$('dtx').textContent=DL.t.slice(0,s);}}
@@ -1080,7 +1083,7 @@ function resize(){
   // (kecuali pemain belum pernah zoom manual: zoom otomatis mengikuti orientasi layar).
   ZMIN=Math.min(ZMAX,Math.max(ZMIN_ABS,Math.min(cw/WW,ch/WH)*ZMIN_FIT)); // sumbu yang membatasi (lebar/tinggi dunia) hampir muat
   ZN=clampZ(cw/(ch>cw?ZSTART_PORTRAIT:ZSTART_LANDSCAPE));
-  if(SCN==='rumah'){const f=Math.min(cw/SWW,ch/SWH);ZMIN=Math.max(.15,f*.7);ZN=Math.min(ZMAX,f);} // ruangan muat penuh di zoom awal; zoom-out dibatasi agar ruangan tetap terlihat
+  if(SCN==='rumah'){const f=Math.min(cw/SWW,ch/SWH),K=KAMERA_RUMAH,fn=Math.min(cw/(RM.w+RM.flare*2+24),ch/(RM.d+RM.th+RM.wallH*K.dinding+36))*K.zoom;ZMIN=Math.max(.15,f*.85);ZN=Math.min(ZMAX,Math.max(f,fn));} // ruangan: sedikit lebih dekat agar nyaman; zoom-out tetap bisa melihat seluruh ruangan // ruangan muat penuh di zoom awal; zoom-out dibatasi agar ruangan tetap terlihat
   ZT=clampZ(zAuto&&!intro?ZN:ZT);setZoom(clampZ(zAuto&&!intro?ZT:Z),true);
   cam.x=clampC(cam.x,SWW,VW);cam.y=clampC(cam.y,SWH,VH);
   ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -1260,7 +1263,7 @@ function enterScene(n){ // dipanggil saat layar hitam penuh
   SCN=n;target=null;joyOff();zAuto=true;intro=false;zA=null;zHold=0;
   if(n==='rumah'){SWW=SWW_R;SWH=SWH_R;P.x=RX+SKALA_INT.player.x;P.y=RB+SKALA_INT.player.y;P.dir=1;}
   else{SWW=WW;SWH=WH;const h=OBJ.find(o=>o.s==='house');P.x=h.ix;P.y=h.iy+34;P.dir=0;} // keluar rumah: di depan pintu
-  P.mv=0;resize();camOff.x=camOff.y=0;cam.x=clampC(P.x-VW/2,SWW,VW);cam.y=clampC(P.y-VH/2,SWH,VH);
+  P.mv=0;resize();camOff.x=camOff.y=0;cam.x=clampC(P.x-VW/2,SWW,VW);cam.y=clampC(P.y-VH/2-(n==='rumah'?KAMERA_RUMAH.geserAtas:0),SWH,VH);
 }
 $('scnb').onclick=()=>{$('scn').style.display='none';mode='play';};
 const DO={
