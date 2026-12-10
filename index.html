@@ -150,7 +150,7 @@ const INT_PRESET={
 const RL={api:{fx:0,fy:.28},lampu:{fx:-.28,fy:.95}}; // posisi titik api & lampu meja (pecahan lebar/tinggi sprite dari kaki); geser bila tidak pas dengan gambar
 const IL=(function(){const P=INT_PRESET[LIGHT.waktu]||INT_PRESET.sore,v=(x,d)=>x==null?d:Math.max(0,x);
   return Object.assign({},P,{fire:v(LIGHT.apiPerapian,P.fire),lamp:v(LIGHT.lampuInterior,P.lamp),beamA:P.beamA*v(LIGHT.cahayaJendela,1),softS:rgba(P.soft,P.softA)});})();
-const SHI={len:.72,soft:1.6,a:.85,key:'_shR'}; // bayangan interior: arah sama, lebih pendek & lebih lembut
+const SHI={len:.6,soft:1.6,a:.85,key:'_shR',fp:1}; // bayangan interior: arah sama, lebih pendek & lebih lembut
 /* ================= SKALA UKURAN (satu tempat untuk semua ukuran) =================
    Angka = TINGGI AKHIR sprite hasil crop di dunia (piksel dunia). Acuan: tinggi karakter cewek = 100.
    Lebar dihitung otomatis dari rasio hasil crop (lebar = tinggi x lebar/tinggi gambar), jadi cukup ubah angka tinggi.
@@ -165,14 +165,15 @@ const SKALA={
 };
 /* ================= SCENE RUMAH: ukuran & tata letak (satu tempat untuk mengubah) =================
    RM = ruangan (satuan dunia). SKALA_INT: x = kiri-kanan dari sudut kiri lantai, y = kedalaman dari dinding belakang (0..d),
-   h = tinggi hasil crop (lebar mengikuti rasio gambar, seperti SKALA taman), col = [lebar, kedalaman] kotak tabrakan di kaki (pecahan sprite).
+   h = tinggi hasil crop, acuan SAMA dengan SKALA taman (cewek = 100); lebar mengikuti rasio gambar. col = [lebar, kedalaman] kotak tabrakan di kaki (pecahan sprite);
+   kedalaman col juga dipakai untuk bayangan jejak di lantai. Posisi otomatis dijepit ke dalam ruangan & digeser bila menumpuk (lihat fitR).
    rug digambar rata di lantai (w = lebarnya). player/boy = posisi awal (tinggi mengikuti SKALA.girl / SKALA.boy). */
 const RM={w:760,d:420,wallH:250,th:14,inset:16,pad:70,flare:44};
 const SKALA_INT={
-  fireplace:{x:170,y:14,h:125,col:[.85,.12]}, bookshelf:{x:570,y:14,h:175,col:[.9,.1]},
-  sofa:{x:90,y:170,h:72,col:[.8,.25]}, armchair:{x:610,y:215,h:82,col:[.7,.2]},
-  desk:{x:700,y:120,h:80,col:[.8,.2]}, table_tea:{x:385,y:240,h:46,col:[.7,.25]},
-  plant:{x:715,y:335,h:85,col:[.35,.1]}, rug:{x:385,y:250,w:330},
+  fireplace:{x:170,y:14,h:150,col:[.85,.12]}, bookshelf:{x:570,y:14,h:205,col:[.9,.1]},
+  sofa:{x:110,y:175,h:90,col:[.8,.3]}, armchair:{x:610,y:225,h:98,col:[.7,.3]},
+  desk:{x:690,y:125,h:100,col:[.8,.3]}, table_tea:{x:385,y:245,h:62,col:[.7,.35]},
+  plant:{x:715,y:345,h:95,col:[.35,.12]}, rug:{x:385,y:250,w:280},
   player:{x:385,y:395}, boy:{x:450,y:262}
 };
 const RX=RM.pad, RB=RM.pad+RM.wallH;                       // sudut kiri-belakang lantai di koordinat scene
@@ -391,6 +392,14 @@ function shrink(){
     const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(im,0,0,c.width,c.height);
     AS[f.k]=CROPK.indexOf(f.k)<0?c:cropSprite(c);im.src='';delete RAW[f.k];});
   CH_GROUPS.forEach(cropGroup);
+  SPRI.forEach(k=>{if(k!=='rug'&&AS[k])AS[k]=trimSoftBottom(AS[k]);});
+}
+// sprite interior: buang baris bawah yang hanya berisi bayangan tipis bawaan gambar (alpha rendah), supaya kaki = baris piksel padat terbawah.
+// Tanpa ini anchor berada di bawah kaki sebenarnya -> barang terlihat melayang. Lalu auto-crop ulang.
+function trimSoftBottom(c){
+  if(NOCROP)return c;const w=c.width,h=c.height,d=c.getContext('2d',{willReadFrequently:true}).getImageData(0,0,w,h).data,lim=Math.floor(h*.7);let y=h-1;
+  for(;y>lim;y--){let m=0;for(let x=0,i=y*w*4+3;x<w;x++,i+=4)if(d[i]>m)m=d[i];if(m>=170)break;}
+  if(y>=h-1)return c;const n=document.createElement('canvas');n.width=w;n.height=y+1;n.getContext('2d').drawImage(c,0,0);return cropSprite(n);
 }
 $('lskip').onclick=()=>{NOCROP=true;boot();};
 async function boot(){
@@ -489,8 +498,8 @@ function blurInto(dst,src,blur,alpha){ // blur lintas-browser lewat shadowBlur (
 function makeShadow(img,o){ // o (opsional) = SHI untuk versi interior
   const L=o?o.len:1,sf=o?o.soft:1,sa=o?o.a:1,key=o?o.key:'_sh';
   if(!img||img[key])return;
-  const w=img.width,h=img.height,pad=Math.round(Math.max(6,Math.min(36,w*.09))*sf),sx=LT.shx*L*h,sy=LT.shy*L*h,
-    x0=Math.min(0,sx)-w/2-pad,x1=Math.max(0,sx)+w/2+pad,y0=Math.min(0,sy)-pad*1.5,y1=Math.max(0,sy)+pad*2.5,
+  const w=img.width,h=img.height,pad=Math.round(Math.max(6,Math.min(36,w*.09))*sf),sx=LT.shx*L*h,sy=LT.shy*L*h,fd=o&&o.fp&&img._fp?h*img._fp:0,
+    x0=Math.min(0,sx)-w/2-pad,x1=Math.max(0,sx)+w/2+pad,y0=Math.min(0,sy)-Math.max(pad*1.5,fd+pad),y1=Math.max(0,sy)+pad*2.5,
     W=Math.ceil(x1-x0),H=Math.ceil(y1-y0),bx=-x0,by=-y0;
   const S=newCv(w,h),s=S.getContext('2d');           // siluet hitam dari alpha sprite
   s.drawImage(img,0,0);s.globalCompositeOperation='source-in';s.fillStyle='#000';s.fillRect(0,0,w,h);
@@ -509,9 +518,10 @@ function makeShadow(img,o){ // o (opsional) = SHI untuk versi interior
     for(let y=0;y<h-y0;y++)for(let x=0;x<w;x++)if(d[(y*w+x)*4+3]>ALPHA_MIN){if(x<a)a=x;if(x>b)b=x;}
     if(b>=a)bw=b-a+1;}catch(e){}
   const g=F.getContext('2d'),cw=Math.min(w*1.05,Math.max(w*.18,bw*1.2)),ch=Math.max(5,cw*.24);
-  g.globalAlpha=Math.min(1,.85*LT.kb+.05);g.drawImage(AOC,bx-cw/2,by-ch*.45,cw,ch);   // oklusi lembut di kaki
+  if(fd){g.globalAlpha=Math.min(1,.8*LT.kb+.15);g.drawImage(AOC,bx-cw*.55,by-fd-ch*.15,cw*1.1,fd+ch*.4);} // interior: jejak gelap di lantai SELUAS alas barang (ke belakang dari kaki), bukan di depan kaki
+  else{g.globalAlpha=Math.min(1,.85*LT.kb+.05);g.drawImage(AOC,bx-cw/2,by-ch*.45,cw,ch);}   // oklusi lembut di kaki
   const kw=Math.min(w*.95,Math.max(w*.16,bw*1.02)),kh=Math.max(3,kw*.17);              // bayangan kontak tajam tepat di telapak
-  g.globalAlpha=Math.min(1,.9*LT.kb+.1);g.drawImage(CONTACT,bx-kw/2,by-kh*.55,kw,kh);g.globalAlpha=1;
+  g.globalAlpha=Math.min(1,.9*LT.kb+.1);g.drawImage(CONTACT,bx-kw/2,by-kh*(fd?.8:.55),kw,kh);g.globalAlpha=1;
   F.bx=bx;F.by=by;img[key]=F;
 }
 function makeClouds(){ // noise periodik (bisa di-tile) -> bayangan awan yang melintas pelan
@@ -775,20 +785,25 @@ function blocked(x,y){
 
 /* ================= SCENE RUMAH ================= */
 const RD=[], SOLR=[], INTR=[], LANT=[]; let RBG;
-function addR(o,col){if(col){o.hw=o.dw*col[0]/2;o.hd=o.dh*col[1];SOLR.push({x:o.x,y:o.y,hw:o.hw,hd:o.hd});}
+function addR(o,col){if(col){o.hw=o.dw*col[0]/2;o.hd=o.dh*col[1];SOLR.push({x:o.x,y:o.y,hw:o.hw,hd:o.hd,s:o.s});}
   o.ix=o.x;o.iy=o.y+24;o.btxt='[E] '+o.txt;INTR.push(o);RD.push(o);}
+function fitR(o,col){ // seperti penjagaan tata letak taman: jepit ke dalam ruangan, geser bila alas menumpuk barang lain
+  const m=8,hw=o.dw*col[0]/2,hd=o.dh*col[1],x0=RX+RM.inset,x1=RX+RM.w-RM.inset,cl=()=>{o.x=Math.max(x0+hw,Math.min(x1-hw,o.x));o.y=Math.max(RB+hd+2,Math.min(RB+RM.d-RM.inset,o.y));};cl();
+  for(let k=0;k<4;k++){let hit=0;for(const s of SOLR){if(Math.abs(o.x-s.x)<hw+s.hw+m&&o.y-hd<s.y+m&&s.y-s.hd<o.y+m){hit=1;const d=o.x>=s.x?1:-1,nx=s.x+d*(hw+s.hw+m);
+      if(nx-hw>=x0&&nx+hw<=x1)o.x=nx;else o.y=s.y+hd+m;cl();console.info('[ukuran rumah] '+o.s+' digeser agar tidak menumpuk '+(s.s||''));}}if(!hit)break;}
+}
 function buildRoom(){
   RD.length=SOLR.length=INTR.length=LANT.length=0;const A=SKALA_INT;
-  ['fireplace','bookshelf','sofa','armchair','desk','table_tea','plant'].forEach(k=>{const a=A[k],im=SP[k],o={k:0,s:k,x:RX+a.x,y:RB+a.y,img:im,fo:0,tag:k,it:k==='table_tea'?'meja':'obj',txt:CONFIG.rumah.objekLabel[k]||'Lihat'};sizeSprite(o,im,a.h);addR(o,a.col);
+  ['fireplace','bookshelf','sofa','armchair','desk','table_tea','plant'].forEach(k=>{const a=A[k],im=SP[k],o={k:0,s:k,x:RX+a.x,y:RB+a.y,img:im,fo:0,tag:k,it:k==='table_tea'?'meja':'obj',txt:CONFIG.rumah.objekLabel[k]||'Lihat'};sizeSprite(o,im,a.h);fitR(o,a.col);addR(o,a.col);
     if(k==='table_tea'){TEA=o;o.deco=(g,o)=>{if(Q.talk)drawCake(g,o.x,o.y-o.dh*.78,1.2,!Q.cake,TT);};}
     if(k==='fireplace')o.deco=(g,o)=>{drawFlames(g,o);const x=o.x+o.dw*.25,y=o.y-o.dh+6; // api + vas + bunga di atas perapian
       g.fillStyle='#4f86a8';g.beginPath();g.moveTo(x-6,y);g.quadraticCurveTo(x-11,y-11,x-4,y-17);g.lineTo(x+4,y-17);g.quadraticCurveTo(x+11,y-11,x+6,y);g.closePath();g.fill();
       g.fillStyle='rgba(255,255,255,.25)';g.fillRect(x-4,y-14,2,10);g.strokeStyle='#3f7a3a';g.lineWidth=1.4;
       [[-6,-34],[0,-40],[6,-33]].forEach((d,i)=>{g.beginPath();g.moveTo(x,y-17);g.lineTo(x+d[0],y+d[1]+4);g.stroke();g.fillStyle=['#ff9db5','#ffe168','#fff4ea'][i];g.beginPath();g.arc(x+d[0],y+d[1]+4,3.2,0,7);g.fill();g.fillStyle='#e0a418';g.beginPath();g.arc(x+d[0],y+d[1]+4,1,0,7);g.fill();});};});
-  const bi=AS.boy_front_idle,b={k:1,fl:1,mv:0,ox:0,s:'boy',x:RX+A.boy.x,y:RB+A.boy.y,img:bi,fo:0,tag:'boy',it:'boy',txt:CONFIG.rumah.labelBoy};sizeSprite(b,bi,SKALA.boy);addR(b,[.5,.06]);BOY=b;
+  const bi=AS.boy_front_idle,b={k:1,fl:1,mv:0,ox:0,s:'boy',x:RX+A.boy.x,y:RB+A.boy.y,img:bi,fo:0,tag:'boy',it:'boy',txt:CONFIG.rumah.labelBoy};sizeSprite(b,bi,SKALA.boy);fitR(b,[.5,.06]);addR(b,[.5,.06]);BOY=b;
   INTR.push({x:RX+380,y:RB+410,dw:80,dh:24,ix:RX+380,iy:RB+404,it:'keluar',btxt:'[E] Keluar ke taman'}); // keset = pintu keluar
   RD.push(P);
-  SPRI.forEach(k=>makeShadow(AS[k],SHI));POSE.forEach(p=>makeShadow(p[0],SHI));makeShadow(bi,SHI);makeShadow(AS.boy_left_idle,SHI); // bayangan interior (sekali)
+  SPRI.forEach(k=>{const a=SKALA_INT[k];if(AS[k]&&a&&a.col)AS[k]._fp=a.col[1];makeShadow(AS[k],SHI);});POSE.forEach(p=>makeShadow(p[0],SHI));makeShadow(bi,SHI);makeShadow(AS.boy_left_idle,SHI); // bayangan interior (sekali)
   const fp=RD.find(o=>o.s==='fireplace'),dk=RD.find(o=>o.s==='desk');
   FPL=fp?{x:fp.x+fp.dw*RL.api.fx,y:fp.y-fp.dh*RL.api.fy,fx:fp.x,fy:fp.y}:null;DLP=dk?{x:dk.x+dk.dw*RL.lampu.fx,y:dk.y-dk.dh*RL.lampu.fy,fy:dk.y}:null;
   bakeRoom();bakeRoomLight();
