@@ -981,8 +981,10 @@ function pinchMove(){
   ZT=clampZ(pinch.z0*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d0);
   zA.sx=(a.x+b.x)/2;zA.sy=(a.y+b.y)/2; // titik dunia tetap menempel di jari -> ikut menggeser peta
 }
+let BUB=null; // kotak bubble [E] di layar (bisa diketuk = tekan E)
 cv.addEventListener('pointerdown',e=>{
-  if(mode!=='play'||!started)return;cv.setPointerCapture(e.pointerId);
+  if(mode!=='play'||!started)return;
+  if(BUB&&near&&e.clientX>=BUB.x-10&&e.clientX<=BUB.x+BUB.w+10&&e.clientY>=BUB.y-10&&e.clientY<=BUB.y+BUB.h+10){e.preventDefault();act();return;}cv.setPointerCapture(e.pointerId);
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(ptrs.size>=2){if(!pinch&&ptrs.size===2)pinchStart();return;} // jari ke-3 dan seterusnya diabaikan
   const skip=intro;if(intro)skipIntro(); // tap di mana saja melewati intro (dan tidak dihitung sebagai tap-jalan)
@@ -1251,13 +1253,14 @@ function render(){
   ctx.globalCompositeOperation='lighter';if(!IN){ctx.fillStyle=POST.sun;ctx.fillRect(0,0,cw,ch);} // kilau matahari dari sisi datangnya cahaya
   if(!IN&&fxOn('rays')&&RAYS&&LT.rayA>.01){ctx.globalAlpha=Math.min(1,.85+.15*Math.sin(TT*.35));ctx.drawImage(RAYS,0,0,cw,ch);ctx.globalAlpha=1;} // 3 jalur berkas cahaya
   ctx.globalCompositeOperation='source-over';
+  BUB=null;
   if(near&&mode==='play'){ // bubble pixel
     // bubble digambar di ruang layar dengan font tetap 12px (tidak ikut skala zoom, selalu >= 11px) dan dijaga tetap di dalam layar
     const t=near.btxt;ctx.font=BF;ctx.textAlign='center';
     if(!near.bw)near.bw=ctx.measureText(t).width+18;
     const w=near.bw,by0=(near.y-Math.min(near.dh*.85,150)-cam.y)*Z+Math.sin(TT*5)*2,
       bx=Math.max(w/2+8,Math.min(cw-w/2-8,(near.x-cam.x)*Z)),by=Math.max(8,Math.min(ch-70,by0));
-    ctx.fillStyle='#5b3a1e';ctx.fillRect(bx-w/2-3,by-3,w+6,28);ctx.fillStyle='#fbf0d3';ctx.fillRect(bx-w/2,by,w,22);
+    BUB={x:bx-w/2-3,y:by-3,w:w+6,h:36};ctx.fillStyle='#5b3a1e';ctx.fillRect(bx-w/2-3,by-3,w+6,28);ctx.fillStyle='#fbf0d3';ctx.fillRect(bx-w/2,by,w,22);
     ctx.fillStyle='#5b3a1e';ctx.fillRect(bx-4,by+25,8,5);ctx.fillText(t,bx,by+16);
   }
   if(FADE.a>0){ctx.fillStyle='rgba(0,0,0,'+FADE.a.toFixed(3)+')';ctx.fillRect(0,0,cw,ch);}
