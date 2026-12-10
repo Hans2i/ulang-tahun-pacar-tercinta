@@ -42,6 +42,14 @@ button:active{transform:translateY(2px);box-shadow:0 1px 0 #5b3a1e}
 #tpad{display:none;gap:6px;flex-wrap:wrap;justify-content:center;max-width:380px}
 #tpad button{min-width:48px;height:48px;padding:0 8px;font-size:18px;touch-action:none}
 #tcab .tt{font-size:13px;letter-spacing:3px;color:#ffcf5a;text-shadow:2px 2px 0 #5b3a1e;margin-right:30px}
+#ltr{position:fixed;inset:0;display:none;z-index:8;align-items:center;justify-content:center;background:rgba(15,8,2,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);animation:ltrBg .5s ease-out}
+@keyframes ltrBg{from{background:rgba(15,8,2,0);backdrop-filter:blur(0)}to{background:rgba(15,8,2,.35);backdrop-filter:blur(8px)}}
+#ltr .paper{box-sizing:border-box;width:min(640px,94vw);height:min(92dvh,900px);overflow:auto;padding:26px 26px 18px;background:#fbf0d3;border:4px solid #5b3a1e;box-shadow:inset 0 0 0 3px #e8cf9a,0 12px 40px rgba(0,0,0,.55);font:500 16px/1.65 Georgia,'Times New Roman',serif;color:#4a2c12;animation:ltrIn .9s cubic-bezier(.2,.9,.3,1.1)}
+@keyframes ltrIn{0%{transform:translateY(80vh) rotate(-12deg) scale(.12);opacity:0}55%{opacity:1}100%{transform:none;opacity:1}}
+#ltr .paper p{margin:0 0 14px;white-space:pre-wrap;opacity:0;animation:ltrP .7s forwards;animation-delay:calc(.8s + var(--i)*.28s)}
+#ltr .paper h3{margin:0 0 14px;font-size:21px;opacity:0;animation:ltrP .7s .7s forwards}
+@keyframes ltrP{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+#ltr .paper button{display:block;margin:6px auto 4px;opacity:0;animation:ltrP .7s forwards;animation-delay:calc(1s + var(--n)*.28s)}
 </style></head><body>
 <canvas id="c"></canvas>
 <div id="quest" class="px"><b>MISI</b> <span id="qt"></span><div id="qb"><i></i></div><div id="qa"></div></div>
@@ -51,6 +59,7 @@ button:active{transform:translateY(2px);box-shadow:0 1px 0 #5b3a1e}
 <div id="pop"><div class="box px"><h3></h3><p></p><div class="btns"></div></div></div>
 <div id="scn"><div class="box px" style="padding:18px;text-align:center"><p id="scnt"></p><button id="scnb">Kembali</button></div></div>
 <div id="load"><h1>TAMAN KECIL</h1><div id="lbar"><i></i></div><div id="lpct">0%</div><div id="lmsg">Memuat gambar...</div><button id="lbtn" style="display:none"></button><button id="lskip" style="display:none">Lanjut tanpa crop</button></div>
+<div id="ltr"><div class="paper" id="lpaper"></div></div>
 <div id="tet"><div id="tcab"><div class="tt">★ ARCADE TETRIS ★</div><button id="tx" aria-label="Keluar">✕</button><canvas id="tcv" width="440" height="464"></canvas><div id="tpad"><button data-k="l">◀</button><button data-k="d">▼</button><button data-k="r">▶</button><button data-k="ccw">⟲</button><button data-k="cw">⟳</button><button data-k="hold">HOLD</button><button data-k="drop">DROP</button><button data-k="pause">II</button></div></div></div>
 <script>
 "use strict";
@@ -59,11 +68,11 @@ addEventListener('error',e=>showLoadErr(e.message||'tidak diketahui'));
 addEventListener('unhandledrejection',e=>showLoadErr((e.reason&&e.reason.message)||e.reason));
 /* ================= CONFIG ================= */
 const CONFIG={
-  namaPenerima:'[Nama]', namaPengirim:'[Pengirim]', judul:'Taman Kecil',
+  namaPenerima:'Wiya', namaPengirim:'Handres', judul:'Taman Kecil',
   // {nama} dan {pengirim} otomatis diganti. Tiap elemen = satu halaman dialog
-  surat:['Untuk {nama},','Selamat datang di taman kecil ini. Aku menyiapkannya khusus untukmu.','Jalan-jalanlah dulu, lalu cari kunci rumahnya ya.\n\n- {pengirim}'],
+  surat:['Selamat datang di Taman Kecil, {nama}.','Cari kakek si penunjuk arah di dekat rumah, ya.'],
   petunjuk:'Petunjuk: kunci rumah disembunyikan di kios buah di bawah taman. Coba geledah di sana!',
-  misi:['Baca surat sambutan','Cari kunci rumah','Masuk ke rumah','Bicara dengan dia','Tiup lilin'], // urutan = langkah 1..5
+  misi:['Cari kakek si penunjuk arah (dekat rumah)','Ambil kunci rumah di penjual buah (selatan)','Masuk ke rumah','Baca surat dari kakek','Tiup lilin kue di meja','Tanya kakek lagi','Temui orang di tepi danau','Main 1 ronde Tetris di arcade','Kembali ke orang di tepi danau','Temui Handres di tengah jembatan'],
   // Dialog NPC: tiap elemen = satu halaman. {nama} dan {pengirim} juga otomatis diganti di sini.
   npc:{
     penjual:['Halo, selamat datang di taman ini!','Coba lihat-lihat dagangan di kios ya.'],
@@ -79,7 +88,7 @@ const CONFIG={
     boyDialog:['Akhirnya kamu sampai juga, {nama}.','Aku sudah menunggu dari tadi. Rumahnya kubereskan sedikit, biar terasa hangat.','Ada sesuatu di meja teh. Coba lihat, ya.'],
     boyTunggu:['Kuenya di meja teh. Jangan lupa buat harapan dulu sebelum tiup lilinnya.'],
     misiAkhir:'Baca surat lagi, berfoto, atau jelajahi taman bersama',
-    semuaSelesai:'Semua misi selesai! (5/5)',
+    semuaSelesai:'Bertemu Handres! (bersambung...)',
     // label tombol [E] & dialog furnitur (kunci = nama sprite). Karpet sengaja tidak ada.
     objekLabel:{fireplace:'Hangatkan tangan',bookshelf:'Lihat rak buku',desk:'Lihat laptop',sofa:'Duduk',armchair:'Duduk',plant:'Lihat tanaman',table_tea:'Lihat meja'},
     objekDialog:{
@@ -225,7 +234,7 @@ const OBJ=[
  {s:'arcade',x:1010,y:800,col:[.8,.14],footOffset:0,it:'arcade',txt:'Main Tetris'},
  {s:'photobooth',x:1190,y:810,col:[.75,.14],footOffset:0,it:'foto',txt:'Segera hadir'},
  {s:'sign',x:1100,y:930,col:[.45,.1],footOffset:0,it:'info',txt:'Baca papan',label:'Main &|Foto'},
- {s:'stall',x:700,y:1730,col:[.9,.15],footOffset:0,it:'kios',ix:700,iy:1768,txt:'Geledah'},
+ {s:'stall',x:700,y:1730,col:[.9,.15],footOffset:0,it:'kios',ix:700,iy:1768,txt:'Lihat buah'},
  {s:'fruitcrate',x:1030,y:1770,col:[.85,.2],footOffset:0},
  {s:'sign',x:520,y:1790,col:[.45,.1],footOffset:0,it:'surat',txt:'Baca surat sambutan',label:'Taman kecil|untukmu'},
  T('tree_green',110,341),T('tree_green',1290,341),T('tree_green',100,1560),T('tree_green',1300,1600),
@@ -235,11 +244,11 @@ const OBJ=[
  FL(650,1010),FL(700,1200),FL(880,1250),FL(850,1600),FL(780,580),FL(620,585),
  LA(645,700),LA(640,890),LA(850,1090),LA(890,1260),LA(1000,1480),LA(1000,1700),LA(520,1700),LA(860,740),
  // NPC: x,y = ANCHOR kaki (tengah-bawah). Tinggi dari SKALA.npc[nama]. dialog diambil dari CONFIG.npc.
- {s:'npc_penjual',x:870,y:1745,col:[.5,.06],footOffset:0,it:'npc',txt:'Bicara',dialog:CONFIG.npc.penjual},
+ {s:'npc_penjual',x:870,y:1745,col:[.5,.06],footOffset:0,it:'npc',txt:'Bicara',dialog:CONFIG.npc.penjual,fn:()=>talkPenjual()},
  {s:'npc_arcade',x:925,y:835,col:[.5,.06],footOffset:0,it:'npc',txt:'Bicara',dialog:CONFIG.npc.arcade},
  {s:'npc_fotografer',x:1295,y:850,col:[.5,.06],footOffset:0,it:'npc',txt:'Bicara',dialog:CONFIG.npc.fotografer},
- {s:'npc_kakek',x:845,y:565,col:[.5,.06],footOffset:0,it:'npc',txt:'Bicara',dialog:CONFIG.npc.kakek},
- {s:'npc_ibu',x:500,y:1130,col:[.5,.06],footOffset:0,it:'npc',txt:'Bicara',dialog:CONFIG.npc.ibu}
+ {s:'npc_kakek',x:845,y:565,col:[.5,.06],footOffset:0,it:'npc',txt:'Bicara',dialog:CONFIG.npc.kakek,fn:()=>talkKakek()},
+ {s:'npc_ibu',x:500,y:1130,col:[.5,.06],footOffset:0,it:'npc',txt:'Bicara',dialog:CONFIG.npc.ibu,fn:()=>talkIbu()}
 ];
 const CHICKENS=[{x:1000,y:1180},{x:450,y:1450}];
 const PATHS=[ // titik kontrol jalan setapak; dihaluskan jadi kurva (Catmull-Rom) sekali saat loading di buildPaths()
@@ -685,7 +694,8 @@ function bakeStatic(){
     c.beginPath();for(let x=BR.x+24;x<BR.x+BR.w;x+=24){c.moveTo(x,BR.y);c.lineTo(x,BR.y+BR.h);}c.stroke();
   });
 }
-function buildAll(){shiftWorld();D.length=SOL.length=INT.length=0;TUFT.length=0;buildAssets();buildGrads();bakeStatic();buildWorld();buildRoom();}
+let HAN=null;
+function buildAll(){shiftWorld();D.length=SOL.length=INT.length=0;TUFT.length=0;HAN=null;buildAssets();buildGrads();bakeStatic();buildWorld();buildRoom();if(Q.bridge)showHandres();}
 
 const GR={};
 function buildGrads(){ // gradien statis dibuat sekali di sini, bukan tiap frame
@@ -698,7 +708,7 @@ function buildGrads(){ // gradien statis dibuat sekali di sini, bukan tiap frame
 /* ================= WORLD ================= */
 const D=[], SOL=[], INT=[]; // D = semua yang digambar & diurutkan
 const P={k:2,x:700,y:650,dw:46,dh:69,dir:0,fl:1,mv:0,wt:1/WALK_FPS,fo:0,tag:'girl_front'};
-const Q={letter:0,key:0,masuk:0,talk:0,cake:0,end:0};try{Object.assign(Q,JSON.parse(localStorage.getItem('taman_prog')||'{}'));}catch(e){} let mode='play', near=null; // Q dimuat dari progres tersimpan
+const Q={intro:0,kakek:0,key:0,masuk:0,talk:0,cake:0,clue:0,lake:0,played:0,bridge:0,met:0};try{Object.assign(Q,JSON.parse(localStorage.getItem('taman_prog2')||'{}'));}catch(e){} let mode='play', near=null; // Q dimuat dari progres tersimpan
 function distSeg(px,py,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy||1;let t=((px-a[0])*dx+(py-a[1])*dy)/l;t=Math.max(0,Math.min(1,t));return Math.hypot(px-a[0]-t*dx,py-a[1]-t*dy);}
 function nearPath(x,y,m){for(const pl of PATHS)for(let i=0;i<pl.length-1;i++)if(distSeg(x,y,pl[i],pl[i+1])<m)return true;return false;}
 function freeSpot(x,y,pm){
@@ -811,10 +821,10 @@ function buildRoom(){
       g.fillStyle='#4f86a8';g.beginPath();g.moveTo(x-6,y);g.quadraticCurveTo(x-11,y-11,x-4,y-17);g.lineTo(x+4,y-17);g.quadraticCurveTo(x+11,y-11,x+6,y);g.closePath();g.fill();
       g.fillStyle='rgba(255,255,255,.25)';g.fillRect(x-4,y-14,2,10);g.strokeStyle='#3f7a3a';g.lineWidth=1.4;
       [[-6,-34],[0,-40],[6,-33]].forEach((d,i)=>{g.beginPath();g.moveTo(x,y-17);g.lineTo(x+d[0],y+d[1]+4);g.stroke();g.fillStyle=['#ff9db5','#ffe168','#fff4ea'][i];g.beginPath();g.arc(x+d[0],y+d[1]+4,3.2,0,7);g.fill();g.fillStyle='#e0a418';g.beginPath();g.arc(x+d[0],y+d[1]+4,1,0,7);g.fill();});};});
-  const bi=AS.boy_front_idle,b={k:1,fl:1,mv:0,ox:0,s:'boy',x:RX+A.boy.x,y:RB+A.boy.y,img:bi,fo:0,tag:'boy',it:'boy',txt:CONFIG.rumah.labelBoy};sizeSprite(b,bi,SKALA.boy);fitR(b,[.5,.06]);addR(b,[.5,.06]);BOY=b;
+  const bi=AS.npc_kakek,b={k:1,fl:1,mv:0,ox:0,s:'kakek',x:RX+A.boy.x,y:RB+A.boy.y,img:bi,fo:0,tag:'boy',it:'boy',txt:CONFIG.rumah.labelBoy};sizeSprite(b,bi,SKALA.npc.kakek);fitR(b,[.5,.06]);addR(b,[.5,.06]);BOY=b;
   INTR.push({x:RX+380,y:RB+410,dw:80,dh:24,ix:RX+380,iy:RB+404,it:'keluar',btxt:'[E] Keluar ke taman'}); // keset = pintu keluar
   RD.push(P);
-  SPRI.forEach(k=>{const a=SKALA_INT[k];if(AS[k]&&a&&a.col)AS[k]._fp=a.col[1];makeShadow(AS[k],SHI);});POSE.forEach(p=>makeShadow(p[0],SHI));makeShadow(bi,SHI);makeShadow(AS.boy_left_idle,SHI); // bayangan interior (sekali)
+  SPRI.forEach(k=>{const a=SKALA_INT[k];if(AS[k]&&a&&a.col)AS[k]._fp=a.col[1];makeShadow(AS[k],SHI);});POSE.forEach(p=>makeShadow(p[0],SHI));makeShadow(bi,SHI); // bayangan interior (sekali)
   const fp=RD.find(o=>o.s==='fireplace'),dk=RD.find(o=>o.s==='desk');
   FPL=fp?{x:fp.x+fp.dw*RL.api.fx,y:fp.y-fp.dh*RL.api.fy,fx:fp.x,fy:fp.y}:null;DLP=dk?{x:dk.x+dk.dw*RL.lampu.fx,y:dk.y-dk.dh*RL.lampu.fy,fy:dk.y}:null;
   bakeRoom();bakeRoomLight();
@@ -1249,11 +1259,12 @@ function render(){
 /* ================= UI ================= */
 let DL={p:[],i:0,t:'',n:0,shown:0,cb:null};
 const fmt=t=>t.replace(/\{nama\}/g,CONFIG.namaPenerima).replace(/\{pengirim\}/g,CONFIG.namaPengirim);
-function dialog(pages,cb,nm){DL.p=pages;DL.i=0;DL.t=fmt(pages[0]);DL.n=0;DL.shown=-1;DL.cb=cb;mode='dlg';$('dlg').style.display='block';
-  const d=$('dnm');d.textContent=nm?fmt(nm):'';d.style.display=nm?'block':'none';}
+function loadPage(){const raw=fmt(DL.p[DL.i]),m=/^([^|\n]{1,24})\|([\s\S]*)$/.exec(raw);DL.t=m?m[2]:raw;DL.n=0;DL.shown=-1;
+  const nm=m?m[1]:(DL.nm?fmt(DL.nm):''),d=$('dnm');d.textContent=nm;d.style.display=nm?'block':'none';} // "Nama|teks" = pembicara per halaman
+function dialog(pages,cb,nm){DL.p=pages;DL.i=0;DL.nm=nm;DL.cb=cb;loadPage();mode='dlg';$('dlg').style.display='block';}
 function nextDlg(){
   if(DL.n<DL.t.length){DL.n=DL.t.length;DL.shown=DL.n;$('dtx').textContent=DL.t;return;}
-  if(++DL.i<DL.p.length){DL.t=fmt(DL.p[DL.i]);DL.n=0;DL.shown=-1;return;}
+  if(++DL.i<DL.p.length){loadPage();return;}
   $('dlg').style.display='none';mode='play';if(DL.cb)DL.cb();
 }
 function popup(title,text,btns){
@@ -1275,22 +1286,22 @@ function enterScene(n){ // dipanggil saat layar hitam penuh
 }
 $('scnb').onclick=()=>{$('scn').style.display='none';mode='play';};
 const DO={
-  rumah(){ if(!Q.key)popup('Terkunci','Pintu rumah terkunci.',[['Hint: cari petunjuk',()=>dialog([CONFIG.petunjuk])],['Tutup']]);
+  rumah(){ if(!Q.key)popup('Terkunci',Q.kakek?'Pintu rumah terkunci. Kuncinya ada di penjual buah di arah selatan.':'Pintu rumah terkunci. Coba cari kakek si penunjuk arah dulu, dia ada di dekat rumah.',[['Tutup']]);
     else{Q.masuk=1;ui();goToScene('rumah');} },
-  surat(){dialog(CONFIG.surat,()=>{Q.letter=1;ui();});},
+  surat(){dialog(CONFIG.surat);},
   info(){dialog(['Area Main & Foto.\nArcade sudah buka, silakan main Tetris! Photobooth segera dibuka.']);},
-  kios(){ if(!Q.key)popup('Kunci rumah ditemukan','Ada kunci kecil tersembunyi di antara buah-buahan.',[['Simpan kunci dan kembali',()=>{Q.key=1;ui();}]]);
-    else dialog(['Kios ini sudah kosong.']); },
+  kios(){dialog(['Buah-buahan segar tersusun rapi di kios ini.']);},
+  handres(){dialog(['Handres|Akhirnya kamu datang juga, Wiya...','Handres|(Bersambung...)'],()=>{Q.met=1;ui();});},
   arcade(){TET.open();}, foto(){dialog(['Segera hadir...']);},
   segera(){dialog(['Segera hadir...']);}, keluar(){goToScene('taman');},
-  npc(o){dialog(o.dialog);}, // generik: semua NPC memakai o.dialog
+  npc(o){if(o.fn)o.fn(o);else dialog(o.dialog);},
   obj(o){dialog(CONFIG.rumah.objekDialog[o.s]||['...']);},
-  boy(){const R=CONFIG.rumah;if(!Q.talk)dialog(R.boyDialog,()=>{Q.talk=1;ui();},R.namaBoy);else if(!Q.cake)dialog(R.boyTunggu,null,R.namaBoy);else penutup();},
+  boy(){talkKakekRumah();},
   meja(){const R=CONFIG.rumah;if(!Q.talk)dialog(R.objekDialog.table_tea);else if(!Q.cake)wishOpen();else dialog(R.objekDialog.kueSelesai);}
 };
 function penutup(){const R=CONFIG.rumah;dialog(R.suratAkhir,kartu,R.namaBoy);}
 function kartu(){const R=CONFIG.rumah;popup(fmt(R.kartuJudul),fmt(R.kartuTeks),[[R.tombolTaman,()=>{Q.end=1;ui();goToScene('taman');}],[R.tombolSurat,penutup]]);}
-function boyLook(){const b=BOY;if(!b)return;const F=AS.boy_front_idle,dx=P.x-b.x,d=Math.hypot(dx,P.y-b.y);let im=F,f=1; // menoleh ke pemain
+function boyLook(){const b=BOY;if(!b||b.s!=='boy')return;const F=AS.boy_front_idle,dx=P.x-b.x,d=Math.hypot(dx,P.y-b.y);let im=F,f=1; // menoleh ke pemain
   if(d<(b.img===F?160:190)&&Math.abs(dx)>18&&AS.boy_left_idle){im=AS.boy_left_idle;f=dx<0?1:-1;}
   if(b.img!==im){b.img=im;b.dw=b.dh*im.width/im.height;}b.fl=f;}
 function setLbl(o,t){const s='[E] '+t;if(o&&o.btxt!==s){o.btxt=s;o.bw=0;}}
@@ -1317,7 +1328,7 @@ function wishBlow(){if(WS.ph)return;const c=$('wc'),W=c.width,H=c.height,r=Math.
   WS.cf.forEach(p=>{p.x=r()*W;p.y=-r()*H*.6;p.vx=(r()-.5)*12;p.vy=14+r()*22;p.c=CFC[r()*CFC.length|0];p.s=1+(r()*2|0);});
   sfxBlow();setTimeout(()=>{if(!WS.on)return;WS.ph=2;$('wp').textContent=fmt(R.rahasia);const b=$('wb');b.textContent=R.tombolLanjut;b.style.visibility='visible';b.onclick=wishEnd;},1400);}
 function wishEnd(){if(WS.ph!==2)return;WS.ph=3;$('wb').style.visibility='hidden';$('wf').style.opacity=1; // fade ke penutup
-  setTimeout(()=>{WS.on=0;$('wish').style.display='none';Q.cake=1;ui();mode='play';penutup();},850);}
+  setTimeout(()=>{WS.on=0;$('wish').style.display='none';Q.cake=1;ui();mode='play';dialog(['Wiya|Lilinnya sudah kutiup. Tanya kakek lagi, ah.']);},850);}
 function wishLoop(ts){if(!WS.on)return;requestAnimationFrame(wishLoop);const dt=WS.lt?Math.min(.05,(ts-WS.lt)/1000):.016;WS.lt=ts;WS.t+=dt;
   const c=$('wc'),g=c.getContext('2d'),W=c.width,H=c.height,t=WS.t,s=Math.max(2,Math.floor(Math.min(W,H)/55)),cx=W/2,cy=H*.66;
   g.fillStyle='#241509';g.fillRect(0,0,W,H);g.fillStyle='#fbf0d3';
@@ -1335,15 +1346,15 @@ function act(){ if(mode==='dlg'){nextDlg();return;}
   if(mode==='play'&&near)DO[near.it](near); }
 let qLast='',qaLast='';
 function ui(){ // misi = langkah pertama yang BELUM selesai (aman walau urutan dilanggar)
-  const R=CONFIG.rumah,st=[Q.letter,Q.key,Q.masuk,Q.talk,Q.cake],N=st.length,n=st.filter(Boolean).length,i=st.findIndex(v=>!v),
+  const R=CONFIG.rumah,st=[Q.kakek,Q.key,Q.masuk,Q.talk,Q.cake,Q.clue,Q.lake,Q.played,Q.bridge,Q.met],N=st.length,n=st.filter(Boolean).length,i=st.findIndex(v=>!v),
     s=i<0?R.semuaSelesai:CONFIG.misi[i]+' ('+n+'/'+N+')';
   if(s!==qLast){qLast=s;$('qt').textContent=s;$('qb').firstChild.style.width=n/N*100+'%';}
-  const a=Q.talk?'★ '+R.misiAkhir+(Q.end?' ✓':''):'';
+  const a='';
   if(a!==qaLast){qaLast=a;$('qa').textContent=a;$('qa').style.display=a?'block':'none';}
-  try{localStorage.setItem('taman_prog',JSON.stringify(Q));}catch(e){}
+  try{localStorage.setItem('taman_prog2',JSON.stringify(Q));}catch(e){}
   if(TEA)setLbl(TEA,!Q.talk?R.objekLabel.table_tea:Q.cake?R.labelKueSelesai:R.labelKue);
 }
-$('set').onclick=()=>{if(mode!=='play')return;popup('Pengaturan','Hapus progres tersimpan (surat, kunci, lilin) dan mulai dari awal?',[['Tutup'],['Mulai ulang',()=>{try{localStorage.removeItem('taman_prog');}catch(e){}location.reload();}]]);};
+$('set').onclick=()=>{if(mode!=='play')return;popup('Pengaturan','Hapus progres tersimpan (misi dan cerita) dan mulai dari awal?',[['Tutup'],['Mulai ulang',()=>{try{localStorage.removeItem('taman_prog2');}catch(e){}location.reload();}]]);};
 // musik 8-bit WebAudio
 let AC,master,step=0,muted=false;
 try{muted=localStorage.getItem('mute')==='1';}catch(e){}
@@ -1382,7 +1393,61 @@ function startGame(){
   if(matchMedia('(pointer:coarse)').matches||'ontouchstart' in window)$('dbg').style.display='block'; // tombol debug untuk HP
   cam.x=clampC(P.x-VW/2,SWW,VW);cam.y=clampC(P.y-VH/2,SWH,VH);
   requestAnimationFrame(frame);
+  if(!Q.intro&&!Q.kakek)setTimeout(()=>{if(mode==='play')dialog(['Selamat datang di Taman Kecil, Wiya.','Seseorang menunggumu di suatu tempat. Tapi untuk menemukannya, cari dulu kakek si penunjuk arah yang ada di dekat rumah.'],()=>{Q.intro=1;ui();});},2600);
 }
+/* ================= ALUR CERITA (kakek, penjual, danau, surat) ================= */
+const SURAT_HBD=['Happy birthday, sayanggg!','Selamat bertambah usia yaa. Semoga di umur yang baru ini kamu selalu sehat, bahagia, dimudahkan segala urusannya, kuliahnya lancar, dan semua yang kamu inginkan bisa tercapai.','Terima kasih udah hadir di hidup aku dan jadi bagian dari hari-hari aku. Aku senang bisa kenal dan menjalani hubungan sama kamu.','Maaf kalau selama ini aku masih banyak kurangnya. Aku juga masih belajar buat jadi pasangan yang lebih baik buat kamu.','Semoga kita bisa terus bareng, saling memahami, dan punya lebih banyak cerita indah ke depannya.','Sekali lagi, selamat ulang tahun, Wiya sayanggg. Jangan lupa bahagia yaa. I love you! ❤️','With love,\nHandres'];
+// Kuis penjual buah: a = jawaban benar, w = pilihan salah. Urutan pilihan diacak tiap kali.
+const KUIS=[
+  {q:'Kapan tanggal lahir Handres?',a:'28-11-2007',w:['27-11-2007','28-10-2007','18-11-2007']},
+  {q:'Kapan tanggal jadian Handres dan Wiya?',a:'25-10-2025',w:['25-11-2025','10-10-2025','25-09-2025']},
+  {q:'Kapan tanggal lahir Wiya?',a:'25-12-2007',w:['25-11-2007','12-12-2007','25-12-2006']}];
+function talkKakek(){
+  if(!Q.kakek)dialog(['Kakek|Ah, akhirnya kamu datang juga, Wiya.','Kakek|Ada seseorang yang sedang menunggumu di suatu tempat.','Kakek|Tapi untuk menuju ke sana, kamu harus mencarinya dulu. Petunjuk awalnya ada di dalam rumah.','Wiya|Baik, Kek. Aku cek rumahnya!'],()=>{Q.kakek=1;ui();},'');
+  else dialog(['Kakek|Petunjuk awalnya ada di dalam rumah, ya. Cobalah masuk.']);
+}
+function talkPenjual(){
+  if(Q.key)dialog(['Penjual|Kuncinya sudah kamu bawa, kan? Semoga ketemu orangnya ya!']);
+  else if(!Q.kakek)dialog(CONFIG.npc.penjual);
+  else dialog(['Wiya|Permisi, Pak. Apa Bapak tahu kunci rumah di ujung jalan sana?','Penjual|Oh, kunci itu? Ada di saya. Tapi tidak langsung kuberikan, ya.','Penjual|Jawab tiga pertanyaan dariku. Kalau ada yang salah, ulang dari awal!'],()=>kuis(0));
+}
+function kuis(i){
+  const k=KUIS[i],o=[k.a].concat(k.w).sort(()=>Math.random()-.5),p=$('pop'),b=p.querySelector('.btns');mode='quiz';
+  p.querySelector('h3').textContent='Pertanyaan '+(i+1)+' dari '+KUIS.length;p.querySelector('p').textContent=k.q;b.innerHTML='';
+  o.forEach((t,j)=>{const e=document.createElement('button');e.textContent='ABCD'[j]+'. '+t;e.onclick=()=>{p.style.display='none';
+    if(t!==k.a)dialog(['Penjual|Waduh, salah! Ulang dari awal ya.'],()=>kuis(0));
+    else if(i<KUIS.length-1)kuis(i+1);
+    else dialog(['Penjual|Benar semua! Hebat. Ini kuncinya, ya.','(Kamu mendapat kunci rumah.)'],()=>{Q.key=1;ui();});};b.appendChild(e);});
+  const x=document.createElement('button');x.textContent='Nanti dulu';x.style.background='#7a6a58';x.onclick=()=>{p.style.display='none';mode='play';};b.appendChild(x);
+  p.style.display='flex';
+}
+function talkKakekRumah(){
+  if(!Q.talk)dialog(['Wiya|Loh, kakek lagi?','Kakek|Iyaa, saya lagi. Ada surat dari orang yang sedang menunggumu.','(Kakek memberikan sebuah surat.)'],openLetter);
+  else if(!Q.cake)dialog(['Kakek|Sebelum itu, tiup dulu lilin kue ulang tahun yang sudah Handres siapkan untuk kamu di meja.']);
+  else if(!Q.clue)dialog(['Wiya|Di mana Handres?','Kakek|Petunjuk lainnya akan diberitahu oleh orang yang ada di tepi danau.'],()=>{Q.clue=1;ui();});
+  else dialog(['Kakek|Temui orang yang ada di tepi danau, ya.']);
+}
+function openLetter(){
+  const L=$('ltr'),p=$('lpaper');p.innerHTML='';mode='letter';
+  const h=document.createElement('h3');h.textContent='Untuk '+CONFIG.namaPenerima+', sayanggg ❤️';p.appendChild(h);
+  SURAT_HBD.forEach((t,i)=>{const e=document.createElement('p');e.textContent=t;e.style.setProperty('--i',i);p.appendChild(e);});
+  const b=document.createElement('button');b.textContent='Tutup surat';b.style.setProperty('--n',SURAT_HBD.length);
+  b.onclick=()=>{L.style.display='none';Q.talk=1;ui();dialog(['Wiya|Mana Handres?','Kakek|Sebelum itu, tiup dulu lilin kue ulang tahun yang sudah Handres siapkan untuk kamu di meja.']);};
+  p.appendChild(b);p.scrollTop=0;L.style.display='flex';
+}
+function talkIbu(){
+  if(!Q.clue)dialog(CONFIG.npc.ibu);
+  else if(!Q.lake)dialog(['Wiya|Permisi, apakah Anda orang yang akan memberi petunjuk?','Ibu|Iya, betul. Sayalah orangnya.','Ibu|Selesaikan dulu game arcade yang ada di dekat rumah, lalu kembalilah ke sini.'],()=>{Q.lake=1;ui();});
+  else if(!Q.played)dialog(['Ibu|Game arcade di dekat rumah belum kamu mainkan, ya. Mainkan satu ronde dulu, lalu kembali ke sini.']);
+  else if(!Q.bridge)dialog(['Wiya|Aku sudah memainkan game-nya. Di mana Handres?','Ibu|Handres ada di tengah jembatan danau ini.'],()=>{Q.bridge=1;showHandres();ui();});
+  else dialog(['Ibu|Handres menunggumu di tengah jembatan.']);
+}
+function showHandres(){ // Handres (boy) muncul di tengah jembatan
+  const im=AS.boy_front_idle;if(HAN||!im)return;
+  const o={k:0,s:'boy',img:im,x:BR.x+BR.w/2,y:BR.y+BR.h*.72,fo:0,tag:'handres',it:'handres',txt:'Bicara'};
+  sizeSprite(o,im,SKALA.boy);o.ix=o.x;o.iy=o.y+6;o.btxt='[E] Bicara';INT.push(o);D.push(o);HAN=o;
+}
+
 /* ================= TETRIS (mesin arcade) ================= */
 const TET=(()=>{
 const COLS=10,ROWS=20,C=22,BX=110,BY=12,W=440,H=464;
@@ -1403,7 +1468,7 @@ function piece(t){const m=SH[t].map(r=>r.slice());return{t,m,r:0,x:Math.floor((C
 function hit(m,x,y){for(let r=0;r<m.length;r++)for(let c=0;c<m.length;c++)if(m[r][c]){const X=x+c,Y=y+r;if(X<0||X>=COLS||Y>=ROWS||(Y>=0&&B[Y][X]))return true;}return false;}
 function reset(){B=Array.from({length:ROWS},()=>Array(COLS).fill(null));bag=[];Q=[];for(let i=0;i<4;i++)Q.push(nextT());hold=null;canHold=true;score=0;lvl=1;lines=0;combo=-1;b2b=false;clr=null;msg='';msgT=0;spin=false;held={l:0,r:0,d:0};spawn();}
 function spawn(t){cur=piece(t||Q.shift());if(!t)Q.push(nextT());gt=0;lt=0;rs=0;lowY=cur.y;spin=false;if(hit(cur.m,cur.x,cur.y)){over();}}
-function over(){st='over';cur=null;if(score>best){best=score;try{localStorage.setItem('tetris_best',best);}catch(e){}}sfx(40,.5,'sawtooth');}
+function over(){st='over';cur=null;try{if(!Q.played){Q.played=1;ui();}}catch(e){}if(score>best){best=score;try{localStorage.setItem('tetris_best',best);}catch(e){}}sfx(40,.5,'sawtooth');}
 const grav=()=>Math.pow(.8-(lvl-1)*.007,lvl-1);
 const grounded=()=>hit(cur.m,cur.x,cur.y+1);
 function touched(){if(grounded()){if(rs<15){lt=0;rs++;}}else lt=0;}
@@ -1479,7 +1544,7 @@ function draw(){
     if(st==='ready'){txt('TETRIS',cx,BY+130,34,'#ffcf5a','center');txt('Tekan ENTER / SPASI',cx,BY+200,12,'#fff','center');txt('atau tombol MULAI',cx,BY+218,12,'#fff','center');
       ['← → geser   ↓ turun pelan','↑ / X putar   Z putar balik','SPASI jatuh   C simpan','P jeda   ESC keluar'].forEach((s,i)=>txt(s,cx,BY+290+i*20,11,'#b8a6ff','center'));}
     else if(st==='pause'){txt('JEDA',cx,BY+190,30,'#fff','center');txt('Tekan P untuk lanjut',cx,BY+220,12,'#ffcf5a','center');txt('ESC untuk keluar',cx,BY+240,12,'#b8a6ff','center');}
-    else{txt('GAME OVER',cx,BY+150,26,'#e5464a','center');txt('Skor '+(score|0),cx,BY+190,16,'#fff','center');if(score>=best&&score>0)txt('REKOR BARU!',cx,BY+215,14,'#ffcf5a','center');txt('ENTER / SPASI = main lagi',cx,BY+260,11,'#fff','center');txt('ESC = keluar',cx,BY+280,11,'#b8a6ff','center');}}
+    else{txt('GAME OVER',cx,BY+150,26,'#e5464a','center');txt('Skor '+(score|0),cx,BY+190,16,'#fff','center');if(score>=best&&score>0)txt('REKOR BARU!',cx,BY+215,14,'#ffcf5a','center');txt('ENTER / SPASI = main lagi',cx,BY+260,11,'#fff','center');txt('ESC = keluar',cx,BY+280,11,'#b8a6ff','center');if(Q.played&&Q.lake&&!Q.bridge)txt('Misi arcade selesai!',cx,BY+320,12,'#6bd36b','center');}}
 }
 function loop(t){if(!on)return;const dt=prev?Math.min(.05,(t-prev)/1000):0;prev=t;update(dt);draw();raf=requestAnimationFrame(loop);}
 function open(){cv=$('tcv');g=g||cv.getContext('2d');on=1;mode='tetris';st='ready';B=null;cur=null;hold=null;Q=null;score=lvl=lines=0;msgT=0;for(const k in keys)keys[k]=0;
