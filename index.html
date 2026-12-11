@@ -119,6 +119,37 @@ const CONFIG={
     kartuJudul:'Selamat Ulang Tahun, {nama}',
     kartuTeks:'Terima kasih sudah menjelajah sampai akhir.',
     tombolTaman:'Jelajahi taman lagi', tombolSurat:'Baca surat lagi'
+  },
+  // ===== ADEGAN AKHIR di jembatan: urutan dijalankan startAdegan(). "Nama|teks" = satu halaman dialog (nama tampil di kotak kecil di atas dialog);
+  // {hook:'namaFungsi'} = panggil fungsi itu, adegan lanjut setelah fungsinya memanggil lanjut(). {nama}={pengirim} otomatis diganti.
+  akhir:{
+    urutan:[
+      '{nama}|Sayangg.. kok kamu disinii?',
+      '{pengirim}|Iyaa sayangg. Aku disini.',
+      {hook:'adeganBunga'},
+      '{pengirim}|Selamat ulang tahun, sayangku. ❤️ Terima kasih sudah hadir dan menjadi bagian terindah dalam hidupku.',
+      '{pengirim}|Aku mungkin nggak bisa memberikan segalanya, tapi aku akan selalu berusaha menjadi seseorang yang bisa kamu andalkan. Semoga semua hal baik selalu menemukanmu.',
+      '{pengirim}|Tetaplah bahagia, panjang umur, dan jangan pernah merasa sendirian, karena aku ingin terus ada di setiap langkahmu. I love you. ❤️',
+      '{nama}|Wahh terimakasih sayanggkuu',
+      {hook:'handresBerdiri'},
+      '{pengirim}|Iyaa sayangg sama-sama.',
+      '{nama}|Kita jalan-jalan yuk.',
+      '{pengirim}|Yuk sayangg.',
+      {hook:'selesaiAdegan'}
+    ],
+    misi:'Jalan-jalan bersama Handres', // label misi terakhir selama adegan
+    misiSelesai:'Misi selesai',         // teks panel misi setelah semua selesai
+    lewati:'Lewati adegan',             // tombol kecil di pojok
+    // setelah adegan: Handres mengikuti Wiya; dekat Handres muncul "[E] Ngobrol" dengan SATU kalimat acak dari daftar ini (bebas diganti/ditambah)
+    labelNgobrol:'Ngobrol',
+    obrolan:[
+      'Hari ini kamu cantik banget, tau nggak?',
+      'Pelan-pelan aja jalannya, aku temenin kok.',
+      'Seneng deh bisa jalan-jalan berdua sama kamu.',
+      'Kalau capek bilang ya, nanti kita duduk dulu.',
+      'Makasih udah senyum terus hari ini.',
+      'Aku sayang kamu, hari ini dan seterusnya.'
+    ]
   }
 };
 /* ================= CAHAYA (satu tempat untuk mengubah suasana) =================
@@ -350,7 +381,14 @@ const $=id=>document.getElementById(id);
 const FILES=[];
 TEX.forEach(k=>FILES.push({k:'t_'+k,p:DIR_T+'tex_'+k+'.png',max:256}));
 SPR.forEach(k=>FILES.push({k,p:(SPRI.indexOf(k)<0?DIR_O:DIR_I)+k+'.png',max:k==='house'?640:SPRI.indexOf(k)<0?320:480}));
-CH_GROUPS.forEach(g=>g.forEach(k=>FILES.push({k,p:DIR_C+k+'.png',max:256}))); // karakter: 1024x1536 -> lebar 256 (tinggi ~384)
+// Pose tambahan cowok: 9 pose jalan (front/back/left x idle/walk1/walk2) jadi SATU grup crop gabungan -> ukuran & kaki konsisten.
+// kneel & receive: masing-masing grup sendiri (crop sendiri, tepi bawah crop = anchor tengah-bawah seperti sprite lain).
+const CH_BOY_ADD=['boy_front_walk1','boy_front_walk2','boy_back_idle','boy_back_walk1','boy_back_walk2','boy_left_walk1','boy_left_walk2'];
+const CH_EXTRA=['boy_kneel_front','boy_kneel_left','girl_receive_right'];
+const OPT=CH_BOY_ADD.concat(CH_EXTRA); // file opsional: gagal dimuat -> AS[k]=null, tanpa error, loading jalan terus
+CH_BOY.splice(1,0,'boy_front_walk1','boy_front_walk2','boy_back_idle','boy_back_walk1','boy_back_walk2');CH_BOY.push('boy_left_walk1','boy_left_walk2');
+CH_EXTRA.forEach(k=>CH_GROUPS.push([k]));
+CH_GROUPS.forEach(g=>g.forEach(k=>FILES.push({k,p:DIR_C+k+'.png',max:256,opt:OPT.indexOf(k)>=0}))); // karakter: 1024x1536 -> lebar 256 (tinggi ~384)
 const RAW={}, AS={}; let okCount=0;
 function setProg(){const p=Math.round(okCount/FILES.length*100);$('lbar').firstChild.style.width=p+'%';$('lpct').textContent=p+'%';}
 function loadImg(src,ms){ // onload/onerror + timeout: tidak pernah menggantung (decode() bisa pending/EncodingError di sebagian browser)
@@ -363,11 +401,11 @@ function loadImg(src,ms){ // onload/onerror + timeout: tidak pernah menggantung 
   });
 }
 async function loadAll(){
-  const todo=FILES.filter(f=>!RAW[f.k]&&!AS[f.k]), fail=[]; let qi=0;
+  const todo=FILES.filter(f=>!RAW[f.k]&&!AS[f.k]&&!f.miss), fail=[]; let qi=0;
   const worker=async()=>{ // antrean bersama: paling banyak 6 unduhan berjalan bersamaan
     while(qi<todo.length){const f=todo[qi++];
       try{RAW[f.k]=await loadImg(encodeURI(f.p),60000);okCount++;}
-      catch(e){fail.push(f);}
+      catch(e){if(f.opt){f.miss=1;AS[f.k]=null;okCount++;}else fail.push(f);} // opsional: tetap dihitung di progress, tanpa error
       setProg();}
   };
   await Promise.all(Array.from({length:Math.min(6,todo.length)},worker));
@@ -457,6 +495,8 @@ async function boot(){
 /* ================= ASSETS ================= */
 const cv=$('c'),ctx=cv.getContext('2d');
 const PAT={}, SP=AS; let POSE=[], POSEM=[], GLOW, PATHS2D=[]; // POSEM = pose kiri yang pencahayaannya sudah dibalik, dipakai saat dimirror (cahaya tetap dari kiri-atas)
+// ambil pose; bila null/tidak ada, pakai cadangan (nama kunci AS atau gambar langsung). Contoh: getPose('boy_kneel_left','boy_left_idle')
+function getPose(nama,cadangan){return AS[nama]||(typeof cadangan==='string'?AS[cadangan]:cadangan)||null;}
 
 function rrPath(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath();}
 function rng(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
@@ -584,7 +624,7 @@ function buildAssets(){
   PAT.grass2=ctx.createPattern(AS.t_grass,'repeat');PAT.grass2.setTransform(new DOMMatrix().rotate(23).scale(.83));
   SPR.forEach(k=>{const c=AS[k];if(c&&!c._g&&k!=='rug'){if(k==='chicken')c._m=mirrorShade(c);shadeSprite(c);c._g=1;}});
   POSE=DIRN.map(d=>['idle','walk1','walk2'].map(p=>AS['girl_'+d+'_'+p])); // POSE[arah][0=idle,1=walk1,2=walk2]
-  CH_GIRL.concat(CH_BOY,CH_NPC).forEach(k=>{const c=AS[k];if(c&&!c._g){if(k.indexOf('girl_left')===0)c._m=mirrorShade(c);shadeSprite(c);c._g=1;}}); // karakter & NPC ikut di-shade
+  CH_GIRL.concat(CH_BOY,CH_NPC,CH_EXTRA).forEach(k=>{const c=AS[k];if(c&&!c._g){if(k.indexOf('girl_left')===0)c._m=mirrorShade(c);shadeSprite(c);c._g=1;}}); // karakter & NPC ikut di-shade
   POSEM=['idle','walk1','walk2'].map(p=>AS['girl_left_'+p]._m);
   GLOW=document.createElement('canvas');GLOW.width=GLOW.height=64;const g=GLOW.getContext('2d');
   const gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,225,140,.9)');gr.addColorStop(1,'rgba(255,225,140,0)');
@@ -599,7 +639,7 @@ function buildAssets(){
   NOISE=makeNoise();NOISE2=makeNoise(29,[255,242,190],[22,20,12],120,150);WOODC=makeDeck();
   [['n1',NOISE],['n2',NOISE2]].forEach(a=>{const p=PAT[a[0]]=ctx.createPattern(a[1],'repeat');p.setTransform(new DOMMatrix([PLAY.w/70,0,0,PLAY.h/95,OFFX,OFFY]));});
   PAT.cloud=ctx.createPattern(makeClouds(),'repeat');
-  SPR.forEach(k=>makeShadow(AS[k]));POSE.forEach(p=>makeShadow(p[0]));CH_NPC.forEach(k=>makeShadow(AS[k]));CH_BOY.forEach(k=>makeShadow(AS[k])); // bayangan cewek: sekali per arah dari pose idle, dipakai semua frame arah itu
+  SPR.forEach(k=>makeShadow(AS[k]));POSE.forEach(p=>makeShadow(p[0]));CH_NPC.forEach(k=>makeShadow(AS[k]));CH_BOY.forEach(k=>makeShadow(AS[k]));CH_EXTRA.forEach(k=>makeShadow(AS[k])); // bayangan cewek: sekali per arah dari pose idle, dipakai semua frame arah itu
   buildPaths();buildGrassBlobs();
 }
 /* --- semua bagian berat di bawah ini dikerjakan SEKALI saat loading --- */
@@ -1463,11 +1503,237 @@ function openKey(){
   const L=$('keyov');L.style.display='flex';mode='key';
   $('keyb').onclick=()=>{L.style.display='none';Q.key=1;ui();dialog(['(Kamu mendapat kunci rumah.)','Wiya|Sekarang ke rumah!']);};
 }
-function showHandres(){ // Handres (boy) muncul di tengah jembatan
-  const im=AS.boy_front_idle;if(HAN||!im)return;
-  const o={k:0,s:'boy',img:im,x:BR.x+BR.w/2,y:BR.y+BR.h*.72,fo:0,tag:'handres',it:'handres',txt:'Bicara'};
-  sizeSprite(o,im,SKALA.boy);o.ix=o.x;o.iy=o.y+6;o.btxt='[E] Bicara';INT.push(o);D.push(o);HAN=o;
+function showHandres(){ // Handres (boy_front_idle) di tengah jembatan BR; anchor tengah-bawah (x,y = titik kaki), tinggi dari SKALA.boy
+  const im=getPose('boy_front_idle');if(HAN||!im)return;
+  const o={k:0,s:'boy',img:im,x:BR.x+BR.w/2,y:BR.y+BR.h*.72,fo:0,tag:'handres',it:'handres',txt:'Hampiri'};
+  sizeSprite(o,im,SKALA.boy);o.ix=o.x;o.iy=o.y+6;o.btxt='[E] Hampiri';INT.push(o);D.push(o);HAN=o;
 }
+// ---- Menghampiri Handres: Wiya berjalan otomatis ke sampingnya, kamera ke titik tengah + zoom sedikit mendekat ----
+const HAMPIRI={jarak:70, kecepatan:150, zoom:1.2, kamera:.02}; // jarak samping (unit), kecepatan jalan (= pemain), pengali zoom, kehalusan kamera (kecil = lebih cepat)
+let HS=null; // status adegan: {tx,ty,side,z0,zt0,zAuto0,done,stuck}
+function handresHampiri(o){
+  if(HS||mode!=='play'||!HAN)return;
+  const side=P.x<HAN.x?-1:1; // sisi yang dilalui Wiya (kiri/kanan Handres)
+  let tx=HAN.x+side*HAMPIRI.jarak;tx=Math.max(BR.x+20,Math.min(BR.x+BR.w-20,tx));
+  HS={tx,ty:HAN.y,side,z0:Z,zt0:ZT,zAuto0:zAuto,done:false,stuck:0}; // z0/zt0/zAuto0 = zoom lama, dipulihkan nanti
+  mode='scene';target=null;joyOff();zHold=0;zA=null;intro=false;
+}
+// Adegan dialog: menjalankan CONFIG.akhir.urutan. Baris dialog berurutan digabung jadi satu dialog() (sistem dialog yang ada, kotak nama di atas).
+// Di antara langkah, mode dikembalikan ke 'scene' (dialog() mengembalikan mode ke 'play' saat selesai) agar kontrol pemain tetap terkunci.
+function startAdegan(){
+  if(!HS||HS.adegan)return;HS.adegan=1;
+  const U=CONFIG.akhir.urutan;let i=0;
+  const lanjut=()=>{mode='scene';if(i>=U.length)return;
+    if(typeof U[i]==='string'){const pg=[];while(i<U.length&&typeof U[i]==='string')pg.push(U[i++]);dialog(pg,lanjut);return;}
+    const h=U[i++].hook,f=HOOK_ADEGAN[h];if(f)f(lanjut);else lanjut();};
+  lanjut();
+}
+// hook adegan: menerima lanjut(); panggil lanjut() setelah animasi selesai. Masih stub.
+// ---- Hook adegan bunga: ganti pose (kaki tetap di anchor yang sama), buket pixel + kilau & kelopak jatuh ----
+// Skala pose baru = skala piksel pose lama (semua PNG 1024x1536 diperkecil sama), anchor = tengah-bawah crop di o.x,o.y -> kaki tidak bergeser.
+// BUKET.posisi: [geser x dari tengah (pecahan lebar, ke arah hadap), tinggi dari kaki (pecahan tinggi)]; tinggi = pecahan tinggi Handres.
+const BUKET={tinggi:.2, posisi:{boy_kneel_left:[.26,.44], lain:[0,.45]}, jeda:.7};
+const BQ={on:0,cv:null,lt:0,x:0,y:0,w:0,h:0,px:1,sv:null,P:Array.from({length:20},()=>({a:0,x:0,y:0,vx:0,vy:0,l:0,s:0,t:0,ph:0}))}; // 20 partikel tetap: 0-7 kilau, 8-19 kelopak
+function buketPixel(){ // buket 11x14 piksel, dibuat sekali
+  if(BQ.cv)return BQ.cv;const R=['..gwg.gpg..','.gpPgwwgpg.','gwwgpPgwwgg','gwwgpPgwwpg','.gggwwgpPg.','.cgcgwgcgc.','.ccCcccCcc.','..ccCcCcc..','..cccCccc..','...rrrrr...','..r.ccC.r..','....cCc....','....cCc....','.....c.....'],
+    K={p:'#f2a7b4',P:'#d97a8c',w:'#fbf3e6',g:'#6f9a4e',G:'#4d7336',c:'#efe3c8',C:'#d8c6a2',r:'#7fa063'},c=newCv(11,14),g=c.getContext('2d');
+  R.forEach((row,y)=>{for(let x=0;x<11;x++){const k=K[row[x]];if(k){g.fillStyle=k;g.fillRect(x,y,1,1);}}});return BQ.cv=c;
+}
+function ubahPose(o,im,fl){ // ganti gambar, tinggi/lebar dari skala piksel lama; o.x,o.y (kaki) tidak diubah
+  if(!im)return;const sc=o.dh/(o.k===2?POSE[0][0]:o.img).height;o.k=1;o.img=im;o.imgM=null;o.fl=fl;o.mv=0;o.ox=0;o.dw=im.width*sc;o.dh=im.height*sc;
+}
+function adeganBunga(lanjut){
+  if(!HAN){lanjut();return;}
+  BQ.sv={h:{k:HAN.k,img:HAN.img,fl:HAN.fl,dw:HAN.dw,dh:HAN.dh},p:{k:P.k,img:P.img,fl:P.fl,dw:P.dw,dh:P.dh}}; // simpan pose lama
+  const hi=getPose('boy_kneel_left','boy_kneel_front'),wi=getPose('girl_receive_right','girl_front_idle');
+  ubahPose(HAN,hi,P.x>HAN.x?-1:1); // boy_kneel_left menghadap kiri: dimirror bila Wiya di kanan
+  ubahPose(P,wi,HAN.x>P.x?1:-1);   // girl_receive_right menghadap kanan: dimirror bila Handres di kiri
+  const ps=BUKET.posisi[hi===AS.boy_kneel_left?'boy_kneel_left':'lain'];
+  BQ.h=BQ.sv.h.dh*BUKET.tinggi;BQ.w=BQ.h*11/14;BQ.px=BQ.h/14;BQ.x=HAN.x+HAN.fl*ps[0]*HAN.dw;BQ.y=HAN.y-ps[1]*HAN.dh;
+  buketPixel();BQ.P.forEach((q,i)=>{q.a=0;q.t=i*.12;});BQ.lt=TT;BQ.on=1;
+  setTimeout(lanjut,BUKET.jeda*1000);
+}
+function handresBerdiri(lanjut){ // kembali ke idle, buket & partikel dihapus
+  const v=BQ.sv;BQ.on=0;BQ.P.forEach(q=>{q.a=0;});
+  if(v){if(HAN)Object.assign(HAN,v.h,{mv:0});Object.assign(P,v.p,{mv:0});P.wt=1/WALK_FPS;BQ.sv=null;}
+  lanjut();
+}
+function drawBuket(c){
+  const dt=Math.min(.05,Math.max(0,TT-BQ.lt)),px=BQ.px,x0=BQ.x-BQ.w/2,y0=BQ.y-BQ.h/2;BQ.lt=TT;
+  const sm=c.imageSmoothingEnabled;c.imageSmoothingEnabled=false;c.drawImage(BQ.cv,x0,y0,BQ.w,BQ.h);c.imageSmoothingEnabled=sm;
+  for(let i=0;i<BQ.P.length;i++){const q=BQ.P[i],kilau=i<8;
+    if(!q.a){q.t-=dt;if(q.t>0)continue;q.a=1;q.l=0;q.ph=Math.random()*6.28;
+      if(kilau){q.x=BQ.x+(Math.random()-.5)*BQ.w*1.3;q.y=y0+Math.random()*BQ.h*.55;q.s=.5+Math.random()*.5;}
+      else{q.x=BQ.x+(Math.random()-.5)*BQ.w*.7;q.y=y0+BQ.h*.2;q.vx=(Math.random()-.5)*6;q.vy=9+Math.random()*7;}}
+    q.l+=dt;
+    if(kilau){if(q.l>=q.s){q.a=0;q.t=.2+Math.random()*.8;continue;}
+      const a=Math.sin(Math.PI*q.l/q.s);c.globalCompositeOperation='lighter';c.globalAlpha=a*.9;c.fillStyle='#fff6c8';
+      c.fillRect(q.x-px*1.5,q.y-px*.25,px*3,px*.5);c.fillRect(q.x-px*.25,q.y-px*1.5,px*.5,px*3);c.globalAlpha=1;c.globalCompositeOperation='source-over';}
+    else{q.x+=q.vx*dt;q.y+=q.vy*dt;if(q.y>=HAN.y){q.a=0;q.t=.3+Math.random()*1.2;continue;}
+      c.globalAlpha=Math.min(1,(HAN.y-q.y)/12);c.fillStyle=i&1?'#f2a7b4':'#fbf3e6';c.fillRect(q.x+Math.sin(TT*2.4+q.ph)*3-px*.75,q.y-px*.4,px*1.5,px*.8);c.globalAlpha=1;}
+  }
+}
+{const drawItemBase=drawItem; // buket digambar tepat setelah Handres (urutan kedalaman ikut Handres)
+drawItem=function(o){drawItemBase(o);if(BQ.on&&o===HAN&&BQ.cv)drawBuket(ctx);};}
+// ---- Efek adegan: bunyi 8-bit, hati melayang, musik diredam 40%, tombol Lewati, kunci agar adegan hanya sekali ----
+const AK={on:0,selesai:0,sfx:0,g0:0,fs:-1,c:0,cv:null,btn:null,H:Array.from({length:12},()=>({a:0,x:0,y:0,vy:0,l:0,s:0,t:0,ph:0}))}; // 12 hati, array tetap
+CONFIG.rumah.semuaSelesai=CONFIG.akhir.misiSelesai;
+function hatiPixel(){if(AK.cv)return AK.cv;const R=['.XX.XX.','XoXXXXX','XXXXXXX','.XXXXX.','..XXX..','...X...'],c=newCv(7,6),g=c.getContext('2d');
+  R.forEach((r,y)=>{for(let x=0;x<7;x++)if(r[x]!=='.'){g.fillStyle=r[x]==='o'?'#ffd9e2':'#ff7fa0';g.fillRect(x,y,1,1);}});return AK.cv=c;}
+function bunyiBunga(){ // chime 8-bit lembut, tanpa file
+  if(!AC||muted)return;try{const t0=AC.currentTime;[76,79,84,88].forEach((m,i)=>{const o=AC.createOscillator(),g=AC.createGain(),t=t0+i*.12;
+    o.type='triangle';o.frequency.value=440*Math.pow(2,(m-69)/12);g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(.05,t+.02);g.gain.exponentialRampToValueAtTime(.0005,t+.5);
+    o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+.55);});}catch(e){}}
+function tombolLewati(){if(AK.btn)return AK.btn;const b=AK.btn=document.createElement('button');b.className='px';b.textContent=CONFIG.akhir.lewati;
+  b.style.cssText='position:fixed;right:10px;top:calc(max(10px,env(safe-area-inset-top)) + 46px);z-index:60;font-size:11px;padding:4px 8px;display:none;cursor:pointer';
+  b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(HS&&!AK.selesai)selesaiAdegan();});document.body.appendChild(b);return b;}
+function mulaiEfek(){AK.on=1;AK.sfx=0;tombolLewati().style.display='block';
+  if(master&&AC){AK.g0=master.gain.value;master.gain.setTargetAtTime(AK.g0*.6,AC.currentTime,.3);} // musik -40%
+  CONFIG.misi[CONFIG.misi.length-1]=CONFIG.akhir.misi;ui();}
+function akhirEfek(){AK.on=0;AK.H.forEach(h=>{h.a=0;});if(AK.btn)AK.btn.style.display='none';
+  if(master&&AC&&AK.g0)master.gain.setTargetAtTime(AK.g0,AC.currentTime,.3);}
+{const updB=update;update=function(dt){updB(dt);
+  if(HS&&!AK.selesai&&!AK.on)mulaiEfek();
+  if(!AK.on||!HS)return;
+  if(!AK.sfx&&BQ.on&&mode==='dlg'){AK.sfx=1;bunyiBunga();} // dialog bunga pertama muncul
+  if(!HS.adegan||!HAN)return;
+  for(let i=0;i<AK.H.length;i++){const h=AK.H[i]; // hati melayang pelan dari kedua karakter
+    if(!h.a){h.t-=dt;if(h.t>0)continue;const o=i&1?HAN:P;h.a=1;h.l=0;h.s=2.2+Math.random()*.9;h.ph=Math.random()*6.28;
+      h.x=o.x+(Math.random()-.5)*o.dw*.45;h.y=o.y-o.dh*(.72+Math.random()*.15);h.vy=-(9+Math.random()*6);continue;}
+    h.l+=dt;h.y+=h.vy*dt;if(h.l>=h.s){h.a=0;h.t=.4+Math.random()*1.4;}}
+};}
+function drawHati(c){const cv=hatiPixel(),u=1.4,sm=c.imageSmoothingEnabled;c.imageSmoothingEnabled=false;
+  for(let i=0;i<AK.H.length;i++){const h=AK.H[i];if(!h.a)continue;const f=h.l/h.s;c.globalAlpha=Math.min(1,f*4,(1-f)*2.5)*.9;
+    c.drawImage(cv,h.x+Math.sin(TT*1.8+h.ph)*4-3.5*u,h.y-3*u,7*u,6*u);}
+  c.globalAlpha=1;c.imageSmoothingEnabled=sm;}
+{const drawItemB=drawItem;drawItem=function(o){drawItemB(o); // hati digambar sekali per frame, setelah karakter kedua (di atas keduanya)
+  if(AK.on&&(o===P||o===HAN)){if(AK.fs!==TT){AK.fs=TT;AK.c=0;}if(++AK.c===2)drawHati(ctx);}};}
+{const dialogB=dialog;dialog=function(pages,cb,nm){ // sisa rantai adegan setelah dilewati/selesai diabaikan
+  const U=CONFIG.akhir.urutan;if(AK.selesai&&pages.length&&pages.every(p=>U.indexOf(p)>=0)){if(!HS&&mode==='scene'&&!FADE.dir)mode='play';return;}
+  return dialogB(pages,cb,nm);};}
+{const showB=showHandres;showHandres=function(){showB();if(Q.bunga&&HAN){const i=INT.indexOf(HAN);if(i>=0)INT.splice(i,1);}};} // setelah dimuat ulang: tidak bisa dipicu lagi
+DO.handres=o=>{if(!Q.bunga&&!AK.selesai)handresHampiri(o);};
+// ---- Handres mengikuti Wiya di taman (setelah Q.bunga=1) ----
+// Jejak Wiya = ring buffer tetap; Handres menuju titik jejak ~IKUT.jarak di belakang. Tidak ada objek/array baru per frame.
+const IKUT={jejak:120, langkah:6, jarak:55, teleport:300, dekat:34, laju:150, fadeKeluar:.15, fadeMasuk:.25};
+const IKF={han:null,scn:'',X:new Float32Array(IKUT.jejak),Y:new Float32Array(IKUT.jejak),h:0,n:0,lx:0,ly:0,wt:1/WALK_FPS,dir:0,fl:1,tp:0,tt:0,a:1,fx:0,fy:0,ok:0,last:-1,FP:null,nw:[0,0,0]};
+function ikutInit(){
+  if(!IKF.FP)IKF.FP=DIRN.map((d,i)=>{const id=getPose('boy_'+d+'_idle','boy_front_idle'),w1=getPose('boy_'+d+'_walk1'),w2=getPose('boy_'+d+'_walk2');
+    IKF.nw[i]=w1&&w2?0:1;return [id,w1||id,w2||id];}); // cadangan: idle + bob kecil bila pose jalan tidak ada
+  IKF.han=HAN;IKF.scn=SCN;IKF.n=IKF.h=0;IKF.lx=P.x;IKF.ly=P.y;IKF.tp=0;IKF.a=1;IKF.wt=1/WALK_FPS;IKF.dir=0;IKF.fl=1;
+  HAN.k=1;HAN.ox=0;HAN.mv=0;HAN.fl=1;HAN.img=IKF.FP[0][0];HAN.imgM=null;sizeSprite(HAN,HAN.img,SKALA.boy); // skala SKALA.boy, anchor tengah-bawah
+  HAN.it='ngobrol';HAN.txt=CONFIG.akhir.labelNgobrol;HAN.btxt='[E] '+HAN.txt;HAN.bw=0;ikutPindah(SCN); // jadi interaksi biasa: bubble hanya bila tidak ada yang lebih dekat
+  try{localStorage.setItem(IKUT_KEY,'1');}catch(e){} // status "Handres ikut" tersimpan
+  if(IKUT_MUAT){IKUT_MUAT=false;ikutSamping(SCN);} // game dibuka lagi: langsung di dekat Wiya, tanpa teleport dari jembatan
+}
+function ikutPindah(n){ // pindahkan Handres (gambar & interaksi) ke daftar scene n
+  [D,RD,INT,INTR].forEach(L=>{const i=L.indexOf(HAN);if(i>=0)L.splice(i,1);});
+  if(n==='rumah'){RD.push(HAN);INTR.push(HAN);}else{D.push(HAN);INT.push(HAN);}
+}
+function titikBebas(x,y){ // titik bebas terdekat (cincin 8 arah, radius 8..64); hasil di IKF.fx, IKF.fy
+  IKF.fx=x;IKF.fy=y;if(!blocked(x,y))return;
+  for(let r=8;r<=64;r+=8)for(let k=0;k<8;k++){const a=k*.7854,nx=x+Math.cos(a)*r,ny=y+Math.sin(a)*r;if(!blocked(nx,ny)){IKF.fx=nx;IKF.fy=ny;return;}}
+}
+function bolehIkut(x,y,dp){const q=Math.hypot(x-P.x,y-P.y);return !blocked(x,y)&&(q>=IKUT.dekat||q>=dp);} // tabrakan dunia ya, menabrak Wiya tidak
+function targetJejak(){ // titik di jejak sejauh IKUT.jarak di belakang Wiya; false bila jejak belum cukup panjang
+  let px=P.x,py=P.y,acc=0;const N=IKUT.jejak;IKF.ok=0;
+  for(let k=0;k<IKF.n;k++){const i=(IKF.h-1-k+N)%N,d=Math.hypot(IKF.X[i]-px,IKF.Y[i]-py);
+    if(acc+d>=IKUT.jarak){const f=d?(IKUT.jarak-acc)/d:0;IKF.ok=1;titikBebas(px+(IKF.X[i]-px)*f,py+(IKF.Y[i]-py)*f);return true;}
+    acc+=d;px=IKF.X[i];py=IKF.Y[i];}
+  return false;
+}
+function ikutUpdate(dt){
+  if(!Q.bunga||!HAN||HS){return;}
+  if(IKF.han!==HAN)ikutInit();
+  if(SCN!=='taman'&&SCN!=='rumah'){IKF.scn=SCN;return;} // scene lain: diam (aman)
+  HAN.ix=HAN.x;HAN.iy=HAN.y+6; // titik interaksi ikut posisi
+  if(IKF.scn!==SCN){IKF.scn=SCN;IKF.n=IKF.h=0;IKF.lx=P.x;IKF.ly=P.y;} // kembali ke taman: jejak lama tidak berlaku
+  if(Math.hypot(P.x-IKF.lx,P.y-IKF.ly)>=IKUT.langkah){IKF.X[IKF.h]=P.x;IKF.Y[IKF.h]=P.y;IKF.h=(IKF.h+1)%IKUT.jejak;if(IKF.n<IKUT.jejak)IKF.n++;IKF.lx=P.x;IKF.ly=P.y;}
+  const dp=Math.hypot(P.x-HAN.x,P.y-HAN.y);let mv=false,mx=0,my=0;
+  if(IKF.tp){IKF.tt+=dt; // teleport dengan fade tipis
+    if(IKF.tp===1){IKF.a=Math.max(0,1-IKF.tt/IKUT.fadeKeluar);
+      if(IKF.tt>=IKUT.fadeKeluar){if(!targetJejak())titikBebas(P.x,P.y-40);HAN.x=IKF.fx;HAN.y=IKF.fy;IKF.tp=2;IKF.tt=0;}}
+    else{IKF.a=Math.min(1,IKF.tt/IKUT.fadeMasuk);if(IKF.tt>=IKUT.fadeMasuk){IKF.tp=0;IKF.a=1;}}}
+  else if(dp>IKUT.teleport){IKF.tp=1;IKF.tt=0;}
+  else if(targetJejak()){
+    const dx=IKF.fx-HAN.x,dy=IKF.fy-HAN.y,d=Math.hypot(dx,dy);
+    if(d>3){const sp=Math.max(105,Math.min(240,IKUT.laju*(.75+(dp-IKUT.jarak)/160))),st=Math.min(sp*dt,d),ux=dx/d,uy=dy/d,ox=HAN.x,oy=HAN.y; // lambat saat dekat, cepat bila tertinggal
+      if(bolehIkut(HAN.x+ux*st,HAN.y,dp))HAN.x+=ux*st;if(bolehIkut(HAN.x,HAN.y+uy*st,dp))HAN.y+=uy*st;
+      mx=HAN.x-ox;my=HAN.y-oy;mv=Math.abs(mx)+Math.abs(my)>.01;}
+  }
+  if(mv){if(Math.abs(mx)>Math.abs(my)){IKF.dir=2;IKF.fl=mx<0?1:-1;}else IKF.dir=my<0?1:0;IKF.wt+=dt;}else IKF.wt=1/WALK_FPS; // kanan = left dimirror
+  const fi=mv?WALK_SEQ[(IKF.wt*WALK_FPS|0)&3]:0;
+  HAN.img=IKF.FP[IKF.dir][fi];HAN.fl=IKF.dir===2?IKF.fl:1;HAN.mv=mv&&IKF.nw[IKF.dir]?1:0; // mv=1 hanya untuk bob cadangan
+}
+{const updF=update;update=function(dt){updF(dt);ikutUpdate(dt);};}
+{const drawItemF=drawItem;drawItem=function(o){if(o===HAN&&IKF.a<1){ctx.globalAlpha=IKF.a;drawItemF(o);ctx.globalAlpha=1;}else drawItemF(o);};}
+{const drawShadowF=drawShadow;drawShadow=function(o){if(o===HAN&&IKF.a<1){ctx.globalAlpha=IKF.a;drawShadowF(o);ctx.globalAlpha=1;}else drawShadowF(o);};}
+// pindah scene (masuk/keluar rumah): dipanggil saat layar hitam penuh, jadi Handres sudah berdiri di sebelah Wiya saat fade selesai
+function followerEnter(n){
+  if(!Q.bunga||!HAN||HS||(n!=='taman'&&n!=='rumah'))return; // stub aman untuk scene lain
+  if(IKF.han!==HAN)ikutInit();ikutPindah(n);ikutSamping(n);
+}
+function ikutSamping(n){ // letakkan Handres di titik bebas di samping Wiya, jejak di-reset
+  const sx=P.dir===2?(P.fl<0?-1:1):1;titikBebas(P.x+sx*42,P.y+(P.dir===1?6:0)); // di samping Wiya (titik bebas terdekat)
+  HAN.x=IKF.fx;HAN.y=IKF.fy;HAN.ix=HAN.x;HAN.iy=HAN.y+6;
+  IKF.scn=n;IKF.n=IKF.h=0;IKF.lx=P.x;IKF.ly=P.y;IKF.tp=0;IKF.a=1;IKF.wt=1/WALK_FPS;IKF.dir=P.dir;IKF.fl=P.dir===2?P.fl:1;
+  HAN.img=IKF.FP[IKF.dir][0];HAN.fl=IKF.dir===2?IKF.fl:1;HAN.mv=0;
+}
+{const enterB=enterScene;enterScene=function(n){enterB(n);followerEnter(n);};}
+DO.ngobrol=()=>{const L=CONFIG.akhir.obrolan;if(!L||!L.length)return;let i=Math.random()*L.length|0;if(L.length>1&&i===IKF.last)i=(i+1)%L.length;IKF.last=i;dialog(['{pengirim}|'+L[i]]);};
+function debugIkut(){ // Shift+D: jejak (titik kuning), target (silang hijau), anchor Handres (lingkaran cyan)
+  if(!Q.bunga||!HAN||IKF.han!==HAN)return;const c=ctx,N=IKUT.jejak;c.lineWidth=1.5/Z;
+  c.strokeStyle='rgba(255,220,0,.7)';c.beginPath();for(let k=0;k<IKF.n;k++){const i=(IKF.h-1-k+N)%N;k?c.lineTo(IKF.X[i],IKF.Y[i]):c.moveTo(IKF.X[i],IKF.Y[i]);}c.stroke();
+  c.fillStyle='#ffdc00';for(let k=0;k<IKF.n;k++){const i=(IKF.h-1-k+N)%N;c.fillRect(IKF.X[i]-1.5/Z,IKF.Y[i]-1.5/Z,3/Z,3/Z);}
+  if(IKF.ok){c.strokeStyle='#3dff6a';c.beginPath();c.moveTo(IKF.fx-5,IKF.fy-5);c.lineTo(IKF.fx+5,IKF.fy+5);c.moveTo(IKF.fx+5,IKF.fy-5);c.lineTo(IKF.fx-5,IKF.fy+5);c.stroke();}
+  c.strokeStyle='#00e5ff';c.lineWidth=2/Z;c.beginPath();c.arc(HAN.x,HAN.y,5/Z,0,7);c.stroke();
+  c.font=DBGF;c.textAlign='center';c.fillStyle='#00e5ff';c.fillText('handres '+IKF.n+'/'+N,HAN.x,HAN.y+26/Z);
+}
+{const dB=drawDebug,dR=drawDebugR;drawDebug=function(){dB();debugIkut();};drawDebugR=function(){dR();debugIkut();};}
+// ---- Simpan status "Handres ikut" & tombol "Mulai ulang cerita" ----
+const IKUT_KEY='handres_ikut', PROGRES_KEYS=['taman_prog2',IKUT_KEY,'tetris_best']; // progres cerita (pengaturan mute/hemat tetap)
+let IKUT_MUAT=false;try{IKUT_MUAT=localStorage.getItem(IKUT_KEY)==='1';}catch(e){}
+if(IKUT_MUAT&&!Q.bunga){Q.bunga=1;Q.met=1;Q.bridge=1;} // status ikut tersimpan -> adegan dianggap selesai
+if(Q.bunga)IKUT_MUAT=true; // progres lama tanpa kunci status: tetap langsung di dekat Wiya
+$('set').onclick=()=>{if(mode!=='play')return;
+  popup('Pengaturan','Mulai ulang cerita akan menghapus semua progres (kunci, surat, bunga, dan lainnya).',[['Tutup'],['Mulai ulang cerita',()=>{
+    popup('Mulai ulang cerita?','Semua progres akan hilang dan halaman dimuat ulang. Lanjutkan?',[['Batal'],['Ya, mulai ulang',()=>{
+      PROGRES_KEYS.forEach(k=>{try{localStorage.removeItem(k);}catch(e){}});location.reload();}]]);}]]);};
+function selesaiAdegan(){ // akhir adegan (juga dipakai tombol Lewati): hasil akhir selalu sama, hanya sekali
+  if(AK.selesai){if(!HS&&mode==='scene'&&!FADE.dir)mode='play';return;}
+  AK.selesai=1;$('dlg').style.display='none';DL.cb=null;
+  if(BQ.sv)handresBerdiri(()=>{});BQ.on=0; // pose idle, buket & partikel hilang
+  if(HS&&!HS.done&&HAN){P.x=HS.tx;P.y=HS.ty;P.dir=2;P.fl=HAN.x>P.x?-1:1;P.mv=false;P.wt=1/WALK_FPS;P.tag=PTAG[P.fl<0?3:2];} // dilewati saat masih berjalan
+  Q.bunga=1;Q.met=1;ui(); // ui() menyimpan progres; misi terakhir selesai -> "Misi selesai"
+  try{localStorage.setItem('taman_prog2',JSON.stringify(Q));}catch(e){}
+  if(HAN){const i=INT.indexOf(HAN);if(i>=0)INT.splice(i,1);} // tidak bisa dipicu lagi
+  if(HS){ZT=clampZ(HS.zt0);zAuto=HS.zAuto0;} // zoom kembali ke nilai semula (halus)
+  HS=null;target=null;mode='play';akhirEfek();
+}
+const HOOK_ADEGAN={adeganBunga,handresBerdiri,selesaiAdegan};
+DO.handres=handresHampiri;
+{const updBase=update; // lapisan di atas update(): hanya aktif selama HS ada, selain itu update asli berjalan apa adanya
+update=function(dt){
+  if(!HS){updBase(dt);return;}
+  const cx0=cam.x,cy0=cam.y,wt0=P.wt; // update asli me-reset timer jalan (pemain diam), jadi disimpan dulu
+  zA=null;intro=false;ZT=clampZ(HS.zt0*HAMPIRI.zoom); // zoom terkunci ke target adegan
+  updBase(dt); // mode='scene': input pemain diabaikan, zoom Z mengejar ZT
+  if(!HS.done){ // jalan otomatis, tabrakan sama dengan pemain (blocked) -> tidak masuk kolam
+    const dx=HS.tx-P.x,dy=HS.ty-P.y,l=Math.hypot(dx,dy),st=HAMPIRI.kecepatan*dt,ox=P.x,oy=P.y;
+    if(l>2){const m=Math.min(st,l),mx=dx/l,my=dy/l,nx=P.x+mx*m,ny=P.y+my*m;
+      if(!blocked(nx,P.y))P.x=nx;if(!blocked(P.x,ny))P.y=ny;
+      P.mv=Math.hypot(P.x-ox,P.y-oy)>.01;
+      if(Math.abs(mx)>Math.abs(my)){P.dir=2;P.fl=mx<0?1:-1;}else P.dir=my<0?1:0;
+      if(P.mv){P.wt=wt0+dt;HS.stuck=0;}else HS.stuck+=dt;}
+    if(l<=2||HS.stuck>.5){ // sampai (atau tertahan): berhenti, menghadap Handres
+      P.mv=false;P.wt=1/WALK_FPS;P.dir=2;P.fl=HAN.x>P.x?-1:1;HS.done=true;
+      P.tag=PTAG[P.fl<0?3:2];startAdegan();}
+    else P.tag=PTAG[P.dir===2&&P.fl<0?3:P.dir];
+  }
+  const k=1-Math.pow(HAMPIRI.kamera,dt),mx=(P.x+HAN.x)/2,my=(P.y+HAN.y-HAN.dh*.5)/2; // titik tengah keduanya (sedikit naik ke badan)
+  cam.x=cx0+(clampC(mx-VW/2,SWW,VW)-cx0)*k;cam.y=cy0+(clampC(my-VH/2,SWH,VH)-cy0)*k;
+  camOff.x=cam.x-(P.x-VW/2);camOff.y=cam.y-(P.y-VH/2); // agar kamera tidak meloncat saat adegan selesai
+};}
 
 /* ================= TETRIS (mesin arcade) ================= */
 const QUEST=Q; // Q di dalam modul = antrean balok, jadi misi diakses lewat QUEST
