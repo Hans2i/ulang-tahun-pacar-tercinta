@@ -98,13 +98,13 @@ const CONFIG={
     misiAkhir:'Baca surat lagi, berfoto, atau jelajahi taman bersama',
     semuaSelesai:'Bertemu Handres! (bersambung...)',
     // label tombol [E] & dialog furnitur (kunci = nama sprite). Karpet sengaja tidak ada.
-    objekLabel:{fireplace:'Hangatkan tangan',bookshelf:'Lihat rak buku',desk:'Lihat laptop',sofa:'Duduk',armchair:'Duduk',plant:'Lihat tanaman',table_tea:'Lihat meja'},
+    objekLabel:{fireplace:'Hangatkan tangan',bookshelf:'Lihat rak buku',desk:'Lihat laptop',sofa:'Lihat sofa',armchair:'Lihat kursi',plant:'Lihat tanaman',table_tea:'Lihat meja'},
     objekDialog:{
       fireplace:['Apinya hangat sekali.','Rasanya seperti dipeluk pelan-pelan.'],
       bookshelf:['Rak penuh buku-buku favorit.','Ada satu buku catatan kecil berjudul "Hal-hal yang membuatku tersenyum". Isinya... banyak tentangmu.'],
       desk:['Laptopnya masih menyala. Ada pesan kecil di layar:','"Jangan lupa istirahat ya. Kamu sudah hebat hari ini. - {pengirim}"'],
-      sofa:['Kamu duduk sebentar di sofa.','Empuk. Dari sini cahaya apinya terlihat cantik.'],
-      armchair:['Kamu duduk di kursi santai.','Tempat yang pas untuk membaca sambil minum teh.'],
+      sofa:['Sofa hijau yang empuk, lengkap dengan bantal kotak-kotak dan selimut rajut di sandarannya.','Kelihatannya nyaman sekali untuk bersantai di dekat perapian.'],
+      armchair:['Kursi santai berbingkai kayu putih dengan bantal motif kotak-kotak.','Sepertinya tempat yang pas untuk membaca sambil minum teh.'],
       plant:['Tanamannya tumbuh subur.','Sepertinya dirawat dengan sabar setiap hari.'],
       table_tea:['Meja teh kecil yang rapi.','Sepertinya sedang disiapkan untuk sesuatu.'],
       kueSelesai:['Lilinnya sudah padam. Tinggal kuenya yang menunggu untuk dinikmati.']
@@ -864,7 +864,7 @@ function fitR(o,col){ // seperti penjagaan tata letak taman: jepit ke dalam ruan
 function buildRoom(){
   RD.length=SOLR.length=INTR.length=LANT.length=0;const A=SKALA_INT;
   ['fireplace','bookshelf','sofa','armchair','desk','table_tea','plant'].forEach(k=>{const a=A[k],im=SP[k],o={k:0,s:k,x:RX+a.x,y:RB+a.y,img:im,fo:0,tag:k,it:k==='table_tea'?'meja':'obj',txt:CONFIG.rumah.objekLabel[k]||'Lihat'};sizeSprite(o,im,a.h);fitR(o,a.col);addR(o,a.col);
-    if(k==='table_tea'){TEA=o;o.deco=(g,o)=>{if(Q.talk)drawCake(g,o.x,o.y-o.dh*.78,1.2,!Q.cake,TT);};}
+    if(k==='table_tea'){TEA=o;} // kue sudah ada di gambar meja, jadi tidak digambar lagi dari kode
     if(k==='fireplace')o.deco=(g,o)=>{drawFlames(g,o);const x=o.x+o.dw*.25,y=o.y-o.dh+6; // api + vas + bunga di atas perapian
       g.fillStyle='#4f86a8';g.beginPath();g.moveTo(x-6,y);g.quadraticCurveTo(x-11,y-11,x-4,y-17);g.lineTo(x+4,y-17);g.quadraticCurveTo(x+11,y-11,x+6,y);g.closePath();g.fill();
       g.fillStyle='rgba(255,255,255,.25)';g.fillRect(x-4,y-14,2,10);g.strokeStyle='#3f7a3a';g.lineWidth=1.4;
@@ -1117,7 +1117,7 @@ function update(dt){
     if(c.mv){c.x+=dx/l*25*dt;c.y+=dy/l*25*dt;if(Math.abs(dx)>2)c.fl=dx<0?1:-1;}}
   // interaksi terdekat
   near=null;let best=75;
-  if(mode==='play')for(let i=0,IL=SCN==='rumah'?INTR:INT;i<IL.length;i++){const o=IL[i],d=Math.hypot(P.x-o.ix,P.y-o.iy);if(d<best){best=d;near=o;}}
+  if(mode==='play')for(let i=0,IL=SCN==='rumah'?INTR:INT;i<IL.length;i++){const o=IL[i],d=Math.hypot(P.x-o.ix,P.y-o.iy);if(d<best&&d<(o.it==='ngobrol'?30:1e9)){best=d;near=o;}} // "Ngobrol" hanya muncul bila Wiya menempel pada Handres
   $('act').style.display=(mode==='play'&&joy.on+1&&'ontouchstart' in window)||mode==='dlg'?'block':'none';
   if(mode!=='play'&&mode!=='dlg')$('act').style.display='none';
   // intro: zoom mulai lebih jauh lalu mendekat ke zoom normal (easing in-out cubic)
@@ -1454,7 +1454,8 @@ const KUIS=[
   {q:'Kapan tanggal jadian Handres dan Wiya?',a:'25-10-2025',w:['25-11-2025','10-10-2025','25-09-2025']},
   {q:'Kapan tanggal lahir Wiya?',a:'25-12-2007',w:['25-11-2007','12-12-2007','25-12-2006']}];
 function talkKakek(){
-  if(!Q.kakek)dialog(['Kakek|Ah, akhirnya kamu datang juga, Wiya.','Kakek|Ada seseorang yang sedang menunggumu di suatu tempat.','Kakek|Tapi untuk menuju ke sana, kamu harus mencarinya dulu. Petunjuk awalnya ada di dalam rumah.','Wiya|Baik, Kek. Aku cek rumahnya!'],()=>{Q.kakek=1;ui();},'');
+  if(Q.bunga)dialog(CONFIG.npc.kakek);
+  else if(!Q.kakek)dialog(['Kakek|Ah, akhirnya kamu datang juga, Wiya.','Kakek|Ada seseorang yang sedang menunggumu di suatu tempat.','Kakek|Tapi untuk menuju ke sana, kamu harus mencarinya dulu. Petunjuk awalnya ada di dalam rumah.','Wiya|Baik, Kek. Aku cek rumahnya!'],()=>{Q.kakek=1;ui();},'');
   else dialog(['Kakek|Petunjuk awalnya ada di dalam rumah, ya. Cobalah masuk.']);
 }
 function talkPenjual(){
@@ -1515,7 +1516,8 @@ function handresHampiri(o){
   if(HS||mode!=='play'||!HAN)return;
   const side=P.x<HAN.x?-1:1; // sisi yang dilalui Wiya (kiri/kanan Handres)
   let tx=HAN.x+side*HAMPIRI.jarak;tx=Math.max(BR.x+20,Math.min(BR.x+BR.w-20,tx));
-  HS={tx,ty:HAN.y,side,z0:Z,zt0:ZT,zAuto0:zAuto,done:false,stuck:0}; // z0/zt0/zAuto0 = zoom lama, dipulihkan nanti
+  const cx=BR.x+BR.w/2;tx=cx+side*HAMPIRI.jarak/2; // pasangan berdiri simetris di tengah jembatan: Wiya di satu sisi, Handres bergeser ke sisi lain
+  HS={tx,ty:HAN.y,side,hx:cx-side*HAMPIRI.jarak/2,z0:Z,zt0:ZT,zAuto0:zAuto,done:false,stuck:0}; // z0/zt0/zAuto0 = zoom lama, dipulihkan nanti
   mode='scene';target=null;joyOff();zHold=0;zA=null;intro=false;
 }
 // Adegan dialog: menjalankan CONFIG.akhir.urutan. Baris dialog berurutan digabung jadi satu dialog() (sistem dialog yang ada, kotak nama di atas).
@@ -1560,7 +1562,6 @@ function handresBerdiri(lanjut){ // kembali ke idle, buket & partikel dihapus
 }
 function drawBuket(c){
   const dt=Math.min(.05,Math.max(0,TT-BQ.lt)),px=BQ.px,x0=BQ.x-BQ.w/2,y0=BQ.y-BQ.h/2;BQ.lt=TT;
-  const sm=c.imageSmoothingEnabled;c.imageSmoothingEnabled=false;c.drawImage(BQ.cv,x0,y0,BQ.w,BQ.h);c.imageSmoothingEnabled=sm;
   for(let i=0;i<BQ.P.length;i++){const q=BQ.P[i],kilau=i<8;
     if(!q.a){q.t-=dt;if(q.t>0)continue;q.a=1;q.l=0;q.ph=Math.random()*6.28;
       if(kilau){q.x=BQ.x+(Math.random()-.5)*BQ.w*1.3;q.y=y0+Math.random()*BQ.h*.55;q.s=.5+Math.random()*.5;}
@@ -1679,7 +1680,13 @@ function ikutSamping(n){ // letakkan Handres di titik bebas di samping Wiya, jej
   IKF.scn=n;IKF.n=IKF.h=0;IKF.lx=P.x;IKF.ly=P.y;IKF.tp=0;IKF.a=1;IKF.wt=1/WALK_FPS;IKF.dir=P.dir;IKF.fl=P.dir===2?P.fl:1;
   HAN.img=IKF.FP[IKF.dir][0];HAN.fl=IKF.dir===2?IKF.fl:1;HAN.mv=0;
 }
-{const enterB=enterScene;enterScene=function(n){enterB(n);followerEnter(n);};}
+function kakekRumah(){ // misi selesai: kakek kembali ke posisi awalnya di luar, tidak lagi ada di dalam rumah
+  if(!Q.bunga||!BOY)return;
+  [RD,INTR].forEach(L=>{const i=L.indexOf(BOY);if(i>=0)L.splice(i,1);});
+  for(let i=SOLR.length-1;i>=0;i--)if(SOLR[i].s==='kakek')SOLR.splice(i,1);
+  BOY=null;
+}
+{const enterB=enterScene;enterScene=function(n){enterB(n);kakekRumah();followerEnter(n);};}
 DO.ngobrol=()=>{const L=CONFIG.akhir.obrolan;if(!L||!L.length)return;let i=Math.random()*L.length|0;if(L.length>1&&i===IKF.last)i=(i+1)%L.length;IKF.last=i;dialog(['{pengirim}|'+L[i]]);};
 function debugIkut(){ // Shift+D: jejak (titik kuning), target (silang hijau), anchor Handres (lingkaran cyan)
   if(!Q.bunga||!HAN||IKF.han!==HAN)return;const c=ctx,N=IKUT.jejak;c.lineWidth=1.5/Z;
@@ -1703,6 +1710,7 @@ function selesaiAdegan(){ // akhir adegan (juga dipakai tombol Lewati): hasil ak
   if(AK.selesai){if(!HS&&mode==='scene'&&!FADE.dir)mode='play';return;}
   AK.selesai=1;$('dlg').style.display='none';DL.cb=null;
   if(BQ.sv)handresBerdiri(()=>{});BQ.on=0; // pose idle, buket & partikel hilang
+  if(HS&&HS.hx!=null&&HAN){HAN.x=HS.hx;HAN.ix=HAN.x;}
   if(HS&&!HS.done&&HAN){P.x=HS.tx;P.y=HS.ty;P.dir=2;P.fl=HAN.x>P.x?-1:1;P.mv=false;P.wt=1/WALK_FPS;P.tag=PTAG[P.fl<0?3:2];} // dilewati saat masih berjalan
   Q.bunga=1;Q.met=1;ui(); // ui() menyimpan progres; misi terakhir selesai -> "Misi selesai"
   try{localStorage.setItem('taman_prog2',JSON.stringify(Q));}catch(e){}
@@ -1718,6 +1726,7 @@ update=function(dt){
   const cx0=cam.x,cy0=cam.y,wt0=P.wt; // update asli me-reset timer jalan (pemain diam), jadi disimpan dulu
   zA=null;intro=false;ZT=clampZ(HS.zt0*HAMPIRI.zoom); // zoom terkunci ke target adegan
   updBase(dt); // mode='scene': input pemain diabaikan, zoom Z mengejar ZT
+  if(HS.hx!=null&&HAN){HAN.x+=(HS.hx-HAN.x)*Math.min(1,dt*4);HAN.ix=HAN.x;} // Handres bergeser halus ke posisi simetris
   if(!HS.done){ // jalan otomatis, tabrakan sama dengan pemain (blocked) -> tidak masuk kolam
     const dx=HS.tx-P.x,dy=HS.ty-P.y,l=Math.hypot(dx,dy),st=HAMPIRI.kecepatan*dt,ox=P.x,oy=P.y;
     if(l>2){const m=Math.min(st,l),mx=dx/l,my=dy/l,nx=P.x+mx*m,ny=P.y+my*m;
